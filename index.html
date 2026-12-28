@@ -3242,9 +3242,23 @@ var qrcode = function() {
 
 </script>
 <style>
-  #lobby { position: fixed; inset: 0; z-index: 20; display: flex; padding: 16px; background: #0d0908f2; overflow: auto; }
+  #lobby { position: fixed; inset: 0; z-index: 20; display: flex; padding: 16px; overflow: auto;
+    background:
+      radial-gradient(ellipse 68% 58% at 50% 42%, rgba(28, 117, 78, .55), rgba(9, 28, 20, 0) 70%),
+      radial-gradient(circle at 18% 22%, rgba(212, 175, 55, .14), transparent 45%),
+      radial-gradient(circle at 82% 78%, rgba(165, 29, 36, .18), transparent 48%),
+      repeating-linear-gradient(45deg, rgba(255, 217, 102, .025) 0 1px, transparent 1px 28px),
+      repeating-linear-gradient(-45deg, rgba(255, 217, 102, .025) 0 1px, transparent 1px 28px),
+      radial-gradient(ellipse at 50% 50%, #103224 0%, #091711 58%, #050a08 100%);
+    isolation: isolate; }
+  #lobby::before { content: "♠   ♥   ♦   ♣"; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+    display: flex; align-items: center; justify-content: center; letter-spacing: .55em; text-indent: .55em;
+    font: 700 clamp(3rem, 12vw, 9rem)/1 Georgia, serif; color: rgba(217, 180, 90, .06); transform: rotate(-12deg) scale(1.18); }
+  #lobby::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+    background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(0, 0, 0, .62) 100%); }
   #lobby[hidden], #room[hidden], #social[hidden], #dice[hidden], #dicebox[hidden], #winner[hidden] { display: none; }
-  #lobby form { width: min(100%, 400px); height: max-content; margin: auto; padding: 20px; border: 8px solid var(--wood); border-radius: 24px; outline: 2px solid var(--brass); background: var(--felt); display: grid; gap: 10px; }
+  #lobby form { position: relative; width: min(100%, 400px); height: max-content; margin: auto; padding: 20px; border: 8px solid var(--wood); border-radius: 24px; outline: 2px solid var(--brass);
+    background: radial-gradient(ellipse at 50% 18%, #1c704c, #124c34 65%, #0c3524); box-shadow: 0 24px 70px #000c, inset 0 0 0 1px rgba(255, 217, 102, .35), inset 0 0 40px #0006; display: grid; gap: 10px; }
   #lobby h2 { margin: 0; font: 700 2rem "Bodoni Moda", Georgia, serif; }
   #lobby input, #chatText, #lobby select { height: 44px; width: 100%; min-width: 0; padding: 0 10px; border-radius: 4px; border: 1px solid #efe6cc88; background: #0b2a1c; color: var(--ink); font: inherit; font-size: 1rem; text-align: center; }
   #lobby .row { display: flex; gap: 8px; } #lobby .row button { flex: 1; padding: 0 6px; }
@@ -3310,9 +3324,9 @@ var qrcode = function() {
   .bj-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; font-size: .78rem; background: #ffd966; color: #1b1608; font-weight: 700; }
   #bjTable .bar { justify-content: center; margin-top: 8px; }
 
-  /* --- düzenli ve kaydırmayı azaltan duyarlı yerleşim --- */
+  /* --- düzenli, çakışmayı önleyen PC ve telefon yerleşimi --- */
   body { padding: clamp(4px, 1vw, 12px); }
-  main { max-width: 1260px; margin: 0 auto; padding: clamp(8px, 1.2vw, 14px); border-width: clamp(5px, 0.8vw, 10px); border-radius: clamp(16px, 2.2vw, 26px); }
+  main { max-width: 1280px; margin: 0 auto; padding: clamp(8px, 1.2vw, 14px); border-width: clamp(5px, 0.8vw, 10px); border-radius: clamp(16px, 2.2vw, 26px); }
   header { padding: 0 4px 8px; gap: 8px; align-items: center; }
   h1 { font-size: clamp(1.5rem, 3vw, 2.1rem); }
   #menuBtn { height: 34px; padding: 0 12px; font-size: .88rem; }
@@ -3320,8 +3334,16 @@ var qrcode = function() {
   .stats strong { font-size: clamp(1.05rem, 2.2vw, 1.35rem); line-height: 1.1; }
   .layout { margin-top: 8px; gap: 8px; }
   .layout > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; }
-  #message { margin: 0; padding: 6px 10px; font-size: .95rem; line-height: 1.25; border-radius: 6px; }
-  .bar { margin: 0; gap: 6px; }
+  /* Çark kutusu ve canvas taşması / üst üste binmesi tamamen engellenir */
+  #seat { position: relative; z-index: 0; width: 100%; max-width: 320px; aspect-ratio: 5 / 4; margin: 0 auto !important; overflow: hidden; }
+  #stage { width: 100%; height: 100%; aspect-ratio: 5 / 4; overflow: hidden; }
+  #stage canvas { width: 100% !important; height: 100% !important; max-width: 100%; object-fit: contain; display: block; }
+  /* Sticky kapatıldı: mesaj artık çarkın veya masanın üstüne binmez */
+  #message { position: relative; top: auto; z-index: 2; margin: 0; padding: 6px 10px; font-size: .95rem; line-height: 1.25; border-radius: 6px; background: #0b2a1cee; }
+  .felt { position: relative; z-index: 1; padding: 4px 2px; overflow-x: auto; overflow-y: visible; }
+  body.online .felt { padding-top: 44px; }
+  #board { margin: 0 auto; }
+  .bar { position: relative; z-index: 1; margin: 0; gap: 6px; }
   button, select { height: 38px; padding: 0 10px; font-size: .9rem; }
   .bar .coin { width: 46px; height: 46px; font-size: .88rem; }
   .bar .coin[aria-pressed="true"] { transform: translateY(-5px); }
@@ -3330,9 +3352,7 @@ var qrcode = function() {
   .bar:has(#near) { flex-wrap: nowrap; }
   .bar:has(#near) select { flex: 1 1 auto; min-width: 0; }
   .bar:has(#near) button { flex: 0 0 auto; white-space: nowrap; }
-  .felt { padding: 4px 2px; }
-  body.online .felt { padding-top: 38px; }
-  #room { margin: 0; padding: 6px 10px; border-radius: 10px; background: #00000033; }
+  #room { position: relative; z-index: 2; margin: 0; padding: 6px 10px; border-radius: 10px; background: #00000033; }
   #roomCode { font-size: 1.2rem; }
   #social { margin-top: 8px; gap: 8px; }
   #social > div { padding: 8px; }
@@ -3341,30 +3361,39 @@ var qrcode = function() {
   details.more > summary { font-weight: 700; font-size: .92rem; padding: 4px 0; color: #f6e7b8; }
   details.more #history { height: 146px; margin: 8px auto; }
   details.more .bar { justify-content: center; gap: 8px 14px; margin: 8px 0; }
-  #lobby form { padding: 16px; gap: 8px; }
-  #lobby h2 { font-size: 1.7rem; }
+  #lobby form { padding: 18px 16px; gap: 8px; }
+  #lobby h2 { font-size: 1.8rem; letter-spacing: .04em; text-shadow: 0 2px 12px rgba(255, 217, 102, .25); }
 
+  /* PC / geniş ekran: çark solda, masa sağda, satırlar birbirine girmez */
   @media (min-width: 960px) {
-    .layout > section { grid-template-columns: 320px minmax(0, 1fr); gap: 8px 16px; }
-    #room { grid-column: 1 / -1; }
-    #seat { grid-column: 1; grid-row: 2 / span 3; width: 100%; max-width: 320px; margin: 0 auto; }
+    .layout > section {
+      grid-template-columns: 320px minmax(0, 1fr);
+      grid-template-rows: auto auto auto auto auto;
+      gap: 10px 18px;
+      align-items: start;
+    }
+    #room { grid-column: 1 / -1; grid-row: 1; }
+    #seat { grid-column: 1; grid-row: 2 / span 2; width: 320px; max-width: 100%; align-self: center; }
+    .bar:has(#near) { grid-column: 1; grid-row: 4 / span 2; align-self: start; }
     #message { grid-column: 2; grid-row: 2; }
     .felt { grid-column: 2; grid-row: 3; }
     #coins { grid-column: 2; grid-row: 4; justify-content: center; }
-    .bar:has(#near) { grid-column: 1; grid-row: 5; }
     .bar:has(#spin) { grid-column: 2; grid-row: 5; }
     #board button { min-height: 46px; font-size: 1.08rem; }
     #board [data-k="n0"]::before { width: 32px; height: 48px; }
     #board .num::before { inset: 5px 5px; }
     #board [data-k="red"]::before, #board [data-k="black"]::before { width: 32px; height: 32px; left: calc(50% - 16px); top: calc(50% - 16px); }
     .chip { width: 30px; height: 30px; font-size: .7rem; line-height: 30px; }
-    body.zar .layout > section, body.bj .layout > section { grid-template-columns: minmax(0, 1fr); max-width: 860px; margin: 0 auto; width: 100%; }
+    body.zar .layout > section, body.bj .layout > section { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; max-width: 880px; margin: 0 auto; width: 100%; }
     body.zar #room, body.zar #dice, body.zar #message, body.zar #coins, body.zar .bar:has(#spin),
     body.bj #room, body.bj #bjTable, body.bj #message, body.bj #coins { grid-column: 1; grid-row: auto; }
   }
 
+  /* Tablet ve telefon: dikey düzenli akış, çark ve masa net ayrılır */
   @media (max-width: 959px) {
-    #seat { width: min(100%, 210px); margin: 0 auto; }
+    .layout > section { gap: 10px; }
+    #seat { width: min(100%, 200px); }
+    #board { padding: 4px 12px 2px; }
     #board button { min-height: 38px; font-size: 1rem; }
     #board .num::before { inset: 4px 4px; }
     #board [data-k="n0"]::before { width: 28px; height: 42px; }
@@ -3376,21 +3405,24 @@ var qrcode = function() {
     #bjTable { margin: 4px 0; padding: 10px; }
     .bj-zone { margin-bottom: 8px; }
     .bj-cards { min-height: 76px; gap: 6px; }
-    .bj-card { width: 52px; height: 74px; padding: 4px 5px; font-size: .95rem; }
+    .bj-card { width: 50px; height: 72px; padding: 4px 5px; font-size: .95rem; }
     .bj-players { margin: 8px 0; gap: 6px; }
     .bj-hand { padding: 8px; }
     #dice { margin: 6px 0; padding-top: 24px; gap: 5px; }
     #dice button { min-height: 48px; font-size: .88rem; }
   }
 
+  /* Dar telefon ekranları */
   @media (max-width: 520px) {
-    #seat { width: min(100%, 165px); }
-    #board { padding: 0 10px; }
+    #seat { width: min(100%, 155px); }
+    #board { padding: 4px 10px 2px; }
     #board button { min-height: 34px; font-size: .92rem; }
     #board button.hot { width: 22px; height: 22px; }
     header { gap: 4px 8px; }
     .stats { gap: 10px; }
     .stats strong { font-size: 1rem; }
+    #lobby { padding: 12px; }
+    #lobby::before { letter-spacing: .32em; text-indent: .32em; }
   }
 </style>
 <div id="lobby">
