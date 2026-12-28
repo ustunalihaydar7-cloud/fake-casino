@@ -3257,17 +3257,42 @@ var qrcode = function() {
   #lobby::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1;
     background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(0, 0, 0, .62) 100%); }
   #lobby[hidden], #room[hidden], #social[hidden], #dice[hidden], #dicebox[hidden], #winner[hidden] { display: none; }
-  #lobbyWrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; width: min(100%, 400px); height: max-content; margin: auto; align-items: start; }
-  @media (min-width: 820px) {
-    #lobbyWrap { width: min(100%, 720px); grid-template-columns: minmax(0, 400px) minmax(0, 290px); gap: 18px; align-items: stretch; }
-  }
+  #lobbyWrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); width: min(100%, 400px); height: max-content; margin: auto; align-items: center; }
   #lobby form, #acctCard { position: relative; width: 100%; height: auto; margin: 0; padding: 20px; border: 8px solid var(--wood); border-radius: 24px; outline: 2px solid var(--brass);
     background: radial-gradient(ellipse at 50% 18%, #1c704c, #124c34 65%, #0c3524); box-shadow: 0 24px 70px #000c, inset 0 0 0 1px rgba(255, 217, 102, .35), inset 0 0 40px #0006; display: grid; gap: 10px; align-content: start; }
+  #lobbyForm { z-index: 2; transition: opacity .38s cubic-bezier(.22, 1, .36, 1), transform .42s cubic-bezier(.22, 1, .36, 1); will-change: transform, opacity; }
+  #acctSlot { z-index: 1; transition: width .42s cubic-bezier(.22, 1, .36, 1), opacity .36s cubic-bezier(.22, 1, .36, 1), transform .42s cubic-bezier(.22, 1, .36, 1); will-change: width, transform, opacity; }
+  .lobby-head { position: relative; display: flex; align-items: center; justify-content: center; min-height: 38px; }
+  #acctOpen { position: absolute; right: 0; top: 50%; transform: translateY(-50%); height: 34px; padding: 0 11px; font-size: .84rem; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255, 217, 102, .55); background: #0b2a1c99; color: var(--ink); transition: background .2s, border-color .2s, transform .2s; }
+  #acctOpen:hover { background: #144530; border-color: #ffd966; }
+  #acctOpen .acct-dot { width: 7px; height: 7px; border-radius: 50%; background: #efe6cc66; transition: background .25s, box-shadow .25s; }
+  #acctOpen.has-pin .acct-dot { background: #ffd966; box-shadow: 0 0 8px #ffd966aa; }
+  #lobbyWrap.acct-open #acctOpen { background: #ffd96622; border-color: #ffd966; }
+  @media (min-width: 820px) {
+    #lobbyWrap { display: flex; justify-content: center; align-items: stretch; width: auto; max-width: calc(100vw - 32px); gap: 0; transition: gap .42s cubic-bezier(.22, 1, .36, 1); }
+    #lobbyWrap.acct-open { gap: 18px; }
+    #lobbyForm { width: 400px; flex: 0 0 400px; opacity: 1 !important; transform: none !important; pointer-events: auto !important; }
+    #acctSlot { width: 0; flex: 0 0 auto; opacity: 0; transform: translateX(-28px) scale(.96); overflow: hidden; pointer-events: none; padding: 4px 0; }
+    #lobbyWrap.acct-open #acctSlot { width: 300px; opacity: 1; transform: translateX(0) scale(1); pointer-events: auto; padding: 4px; }
+    #acctCard { width: 292px; height: 100%; }
+  }
+  @media (max-width: 819px) {
+    #lobbyForm, #acctSlot { grid-area: 1 / 1; }
+    #lobbyForm { opacity: 1; transform: translateX(0) scale(1); pointer-events: auto; }
+    #acctSlot { opacity: 0; transform: translateX(36px) scale(.96); pointer-events: none; }
+    #lobbyWrap.acct-open #lobbyForm { opacity: 0; transform: translateX(-36px) scale(.96); pointer-events: none; }
+    #lobbyWrap.acct-open #acctSlot { opacity: 1; transform: translateX(0) scale(1); pointer-events: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #lobbyWrap, #lobbyForm, #acctSlot { transition: none !important; }
+  }
   #acctCard { padding: 18px 16px; gap: 10px; text-align: left; }
-  .acct-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #efe6cc44; }
+  .acct-head { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #efe6cc44; }
   .acct-head h3 { margin: 0; font: 700 1.35rem/1 "Bodoni Moda", Georgia, serif; color: var(--ink); }
-  .acct-badge { padding: 3px 9px; border-radius: 99px; font-size: .78rem; font-weight: 700; background: #0b2a1c; color: #efe6ccbb; border: 1px solid #efe6cc55; }
+  .acct-badge { margin-left: auto; padding: 3px 9px; border-radius: 99px; font-size: .78rem; font-weight: 700; background: #0b2a1c; color: #efe6ccbb; border: 1px solid #efe6cc55; white-space: nowrap; }
   .acct-badge.active { background: #ffd966; color: #1b1608; border-color: #ffd966; }
+  #acctClose { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid #efe6cc66; background: #0b2a1c99; color: var(--ink); font-size: 1.25rem; line-height: 1; display: grid; place-items: center; flex: 0 0 auto; transition: background .2s, border-color .2s, transform .2s; }
+  #acctClose:hover { background: #a51d24cc; border-color: #efe6cc; transform: rotate(90deg); }
   .acct-user { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 8px; background: #00000033; font-size: .92rem; }
   .acct-user strong { color: #f6e7b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
   #acctCard label { display: grid; gap: 4px; font-size: .86rem; color: #efe6ccdd; text-align: left; }
@@ -3446,7 +3471,10 @@ var qrcode = function() {
 <div id="lobby">
   <div id="lobbyWrap">
     <form id="lobbyForm">
-      <h2>Casino</h2>
+      <div class="lobby-head">
+        <h2>Casino</h2>
+        <button type="button" id="acctOpen" aria-expanded="false" aria-controls="acctCard"><span class="acct-dot" aria-hidden="true"></span>Hesap</button>
+      </div>
       <input id="nick" maxlength="14" placeholder="Kullanıcı adın" autocomplete="username" aria-label="Kullanıcı adı">
       <input id="invite" placeholder="Davet kodu veya link" autocapitalize="characters" autocomplete="off" aria-label="Davet kodu">
       <div class="row"><button id="join">Koda katıl</button><button type="button" id="watch">İzle</button></div>
@@ -3469,25 +3497,28 @@ var qrcode = function() {
       <details id="top" hidden><summary>Tüm zamanların sıralaması</summary><ol></ol></details>
       <button type="button" id="install" hidden>Uygulama olarak kur</button>
     </form>
-    <aside id="acctCard" aria-label="Hesap paneli">
-      <div class="acct-head">
-        <h3>Hesap</h3>
-        <span id="acctBadge" class="acct-badge">Misafir</span>
-      </div>
-      <div class="acct-user">
-        <span>Oyuncu</span>
-        <strong id="acctName">—</strong>
-      </div>
-      <label>Hesap PIN'i (isteğe bağlı)
-        <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="4–8 rakam" autocomplete="current-password" aria-label="Hesap PIN'i">
-      </label>
-      <div class="row">
-        <button type="button" id="acctSave">PIN Kaydet</button>
-        <button type="button" id="acctClear">Çıkış / Misafir</button>
-      </div>
-      <p id="acctMsg" role="status"></p>
-      <p class="acct-note">PIN girersen çevrimiçi odalarda skorların ve istatistiklerin hesabına kaydedilir. Boş bırakırsan misafir olarak oynarsın.</p>
-    </aside>
+    <div id="acctSlot" inert>
+      <aside id="acctCard" aria-label="Hesap paneli" aria-hidden="true">
+        <div class="acct-head">
+          <h3>Hesap</h3>
+          <span id="acctBadge" class="acct-badge">Misafir</span>
+          <button type="button" id="acctClose" aria-label="Hesap panelini kapat" title="Kapat">&times;</button>
+        </div>
+        <div class="acct-user">
+          <span>Oyuncu</span>
+          <strong id="acctName">—</strong>
+        </div>
+        <label>Hesap PIN'i (isteğe bağlı)
+          <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="4–8 rakam" autocomplete="current-password" aria-label="Hesap PIN'i">
+        </label>
+        <div class="row">
+          <button type="button" id="acctSave">PIN Kaydet</button>
+          <button type="button" id="acctClear">Çıkış / Misafir</button>
+        </div>
+        <p id="acctMsg" role="status"></p>
+        <p class="acct-note">PIN girersen çevrimiçi odalarda skorların ve istatistiklerin hesabına kaydedilir. Boş bırakırsan misafir olarak oynarsın.</p>
+      </aside>
+    </div>
   </div>
 </div>
 <script>
@@ -3575,10 +3606,31 @@ var qrcode = function() {
     entering = b;
     document.querySelectorAll("[data-kur], #join, #watch").forEach(el => el.disabled = b);
   }
-  // --- hesap paneli senkronu ---
+  // --- hesap paneli senkronu & animasyonlu aç/kapat ---
+  const lobbyWrap = $("lobbyWrap"), acctSlot = $("acctSlot"), acctCard = $("acctCard");
+  const acctOpenBtn = $("acctOpen"), acctCloseBtn = $("acctClose");
   const acctSay = t => $("acctMsg").textContent = t;
   const savedPin = recall("rulet-pin") || "";
   if (savedPin) $("pin").value = savedPin;
+  function setAcctOpen(open) {
+    lobbyWrap.classList.toggle("acct-open", open);
+    acctOpenBtn.setAttribute("aria-expanded", String(open));
+    acctCard.setAttribute("aria-hidden", String(!open));
+    acctSlot.inert = !open;
+    const isPhone = matchMedia("(max-width: 819px)").matches;
+    $("lobbyForm").inert = open && isPhone;
+    if (open) setTimeout(() => { if (lobbyWrap.classList.contains("acct-open")) $("pin").focus({ preventScroll: true }); }, 180);
+    else acctOpenBtn.focus({ preventScroll: true });
+  }
+  acctOpenBtn.onclick = () => setAcctOpen(!lobbyWrap.classList.contains("acct-open"));
+  acctCloseBtn.onclick = () => setAcctOpen(false);
+  addEventListener("resize", () => {
+    const open = lobbyWrap.classList.contains("acct-open");
+    $("lobbyForm").inert = open && matchMedia("(max-width: 819px)").matches;
+  });
+  addEventListener("keydown", e => {
+    if (e.key === "Escape" && !lobby.hidden && lobbyWrap.classList.contains("acct-open")) setAcctOpen(false);
+  });
   function syncAcct() {
     const ad = nick.value.trim();
     const p = $("pin").value.trim();
@@ -3586,6 +3638,7 @@ var qrcode = function() {
     const ok = /^\d{4,8}$/.test(p);
     $("acctBadge").textContent = ok ? "PIN hazır" : "Misafir";
     $("acctBadge").classList.toggle("active", ok);
+    acctOpenBtn.classList.toggle("has-pin", ok);
   }
   nick.addEventListener("input", syncAcct);
   $("pin").addEventListener("input", syncAcct);
