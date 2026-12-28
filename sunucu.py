@@ -678,7 +678,7 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
                 return self.yolla(200, [dict(ad=h["ad"], net=h["net"], tur=h["tur"]) for h in sira])
         # Ana ekrana uygulama gibi eklemek için gerekenler
         if yol.path == "/manifest.webmanifest":
-            return self.yolla(200, dict(name="Sanal Rulet", short_name="Rulet", start_url="/", display="standalone",
+            return self.yolla(200, dict(name="Casino", short_name="Casino", start_url="/", display="standalone",
                                         background_color="#0d0908", theme_color="#14573c",
                                         icons=[dict(src=f"/ikon{b}.png", sizes=f"{b}x{b}", type="image/png")
                                                for b in (192, 512)]), "application/manifest+json")
