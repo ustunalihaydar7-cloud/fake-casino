@@ -677,11 +677,29 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
                 sira = sorted((h for h in hesaplar.values() if h["tur"]), key=lambda h: -h["net"])[:10]
                 return self.yolla(200, [dict(ad=h["ad"], net=h["net"], tur=h["tur"]) for h in sira])
         # Ana ekrana uygulama gibi eklemek için gerekenler
+        if yol.path == "/logo.svg":
+            svg = (
+                "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>"
+                "<rect x='2' y='2' width='60' height='60' rx='14' fill='#0d3b27' stroke='#d9b45a' stroke-width='3'/>"
+                "<g transform='rotate(-18 22 34)'><rect x='12' y='15' width='20' height='29' rx='3' fill='#fffaf0' stroke='#d9b45a' stroke-width='1.5'/>"
+                "<text x='22' y='27' font-family='Georgia,serif' font-size='10' font-weight='700' text-anchor='middle' fill='#161616'>A</text>"
+                "<text x='22' y='38' font-family='Georgia,serif' font-size='11' text-anchor='middle' fill='#161616'>♠</text></g>"
+                "<g transform='rotate(18 42 34)'><rect x='32' y='15' width='20' height='29' rx='3' fill='#fffaf0' stroke='#d9b45a' stroke-width='1.5'/>"
+                "<text x='42' y='27' font-family='Georgia,serif' font-size='10' font-weight='700' text-anchor='middle' fill='#b31f27'>Q</text>"
+                "<text x='42' y='38' font-family='Georgia,serif' font-size='11' text-anchor='middle' fill='#b31f27'>♦</text></g>"
+                "<g><rect x='22' y='12' width='20' height='31' rx='3' fill='#fffdf7' stroke='#d9b45a' stroke-width='1.5'/>"
+                "<text x='32' y='25' font-family='Georgia,serif' font-size='11' font-weight='700' text-anchor='middle' fill='#b31f27'>K</text>"
+                "<text x='32' y='37' font-family='Georgia,serif' font-size='12' text-anchor='middle' fill='#b31f27'>♥</text></g></svg>"
+            ).encode("utf-8")
+            return self.yolla(200, svg, "image/svg+xml")
+        if yol.path == "/zar.mp3" and (KLASOR / "zar.mp3").is_file():
+            return self.yolla(200, (KLASOR / "zar.mp3").read_bytes(), "audio/mpeg")
         if yol.path == "/manifest.webmanifest":
             return self.yolla(200, dict(name="Casino", short_name="Casino", start_url="/", display="standalone",
                                         background_color="#0d0908", theme_color="#14573c",
-                                        icons=[dict(src=f"/ikon{b}.png", sizes=f"{b}x{b}", type="image/png")
-                                               for b in (192, 512)]), "application/manifest+json")
+                                        icons=[dict(src="/logo.svg", sizes="any", type="image/svg+xml", purpose="any"),
+                                               *[dict(src=f"/ikon{b}.png", sizes=f"{b}x{b}", type="image/png")
+                                                 for b in (192, 512)]]), "application/manifest+json")
         if yol.path in ("/ikon192.png", "/ikon512.png"):
             return self.yolla(200, (KLASOR / yol.path[1:]).read_bytes(), "image/png")
         if yol.path == "/sw.js":
