@@ -3257,8 +3257,26 @@ var qrcode = function() {
   #lobby::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1;
     background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(0, 0, 0, .62) 100%); }
   #lobby[hidden], #room[hidden], #social[hidden], #dice[hidden], #dicebox[hidden], #winner[hidden] { display: none; }
-  #lobby form { position: relative; width: min(100%, 400px); height: max-content; margin: auto; padding: 20px; border: 8px solid var(--wood); border-radius: 24px; outline: 2px solid var(--brass);
-    background: radial-gradient(ellipse at 50% 18%, #1c704c, #124c34 65%, #0c3524); box-shadow: 0 24px 70px #000c, inset 0 0 0 1px rgba(255, 217, 102, .35), inset 0 0 40px #0006; display: grid; gap: 10px; }
+  #lobbyWrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; width: min(100%, 400px); height: max-content; margin: auto; align-items: start; }
+  @media (min-width: 820px) {
+    #lobbyWrap { width: min(100%, 720px); grid-template-columns: minmax(0, 400px) minmax(0, 290px); gap: 18px; align-items: stretch; }
+  }
+  #lobby form, #acctCard { position: relative; width: 100%; height: auto; margin: 0; padding: 20px; border: 8px solid var(--wood); border-radius: 24px; outline: 2px solid var(--brass);
+    background: radial-gradient(ellipse at 50% 18%, #1c704c, #124c34 65%, #0c3524); box-shadow: 0 24px 70px #000c, inset 0 0 0 1px rgba(255, 217, 102, .35), inset 0 0 40px #0006; display: grid; gap: 10px; align-content: start; }
+  #acctCard { padding: 18px 16px; gap: 10px; text-align: left; }
+  .acct-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #efe6cc44; }
+  .acct-head h3 { margin: 0; font: 700 1.35rem/1 "Bodoni Moda", Georgia, serif; color: var(--ink); }
+  .acct-badge { padding: 3px 9px; border-radius: 99px; font-size: .78rem; font-weight: 700; background: #0b2a1c; color: #efe6ccbb; border: 1px solid #efe6cc55; }
+  .acct-badge.active { background: #ffd966; color: #1b1608; border-color: #ffd966; }
+  .acct-user { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 8px; background: #00000033; font-size: .92rem; }
+  .acct-user strong { color: #f6e7b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+  #acctCard label { display: grid; gap: 4px; font-size: .86rem; color: #efe6ccdd; text-align: left; }
+  #acctCard input { height: 42px; width: 100%; min-width: 0; padding: 0 10px; border-radius: 4px; border: 1px solid #efe6cc88; background: #0b2a1c; color: var(--ink); font: inherit; font-size: 1rem; text-align: center; letter-spacing: .12em; }
+  #acctCard input::placeholder { color: #efe6cc99; letter-spacing: 0; }
+  .acct-note { margin: 0; font-size: .82rem; line-height: 1.35; color: #efe6ccbb; }
+  #acctMsg { min-height: 1.2em; margin: 0; font-size: .84rem; color: #ffd966; }
+  #acctCard .row { display: flex; gap: 8px; }
+  #acctCard .row button { flex: 1; height: 38px; padding: 0 8px; font-size: .88rem; }
   #lobby h2 { margin: 0; font: 700 2rem "Bodoni Moda", Georgia, serif; }
   #lobby input, #chatText, #lobby select { height: 44px; width: 100%; min-width: 0; padding: 0 10px; border-radius: 4px; border: 1px solid #efe6cc88; background: #0b2a1c; color: var(--ink); font: inherit; font-size: 1rem; text-align: center; }
   #lobby input::placeholder { color: #efe6ccaa; }
@@ -3426,31 +3444,51 @@ var qrcode = function() {
   }
 </style>
 <div id="lobby">
-  <form id="lobbyForm">
-    <h2>Casino</h2>
-    <input id="nick" maxlength="14" placeholder="Kullanıcı adın" autocomplete="username" aria-label="Kullanıcı adı">
-    <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (isteğe bağlı, kalıcı hesap)" autocomplete="current-password" aria-label="PIN">
-    <input id="invite" placeholder="Davet kodu veya link" autocapitalize="characters" autocomplete="off" aria-label="Davet kodu">
-    <div class="row"><button id="join">Koda katıl</button><button type="button" id="watch">İzle</button></div>
-    <details><summary>Oda kur</summary>
-      <div class="opts">
-        <label>Oyun<select id="oGame"><option value="rulet">Rulet</option><option value="zar">Zar (3 zar)</option><option value="blackjack">Blackjack (21)</option></select></label>
-        <label>Başlangıç parası<select id="oMoney"><option value="500">$500</option><option value="1000" selected>$1.000</option><option value="5000">$5.000</option><option value="0">Hesap bakiyem (kalıcı)</option></select></label>
-        <label>Bahis süresi<select id="oTime"><option value="15">15 sn</option><option value="30" selected>30 sn</option><option value="60">60 sn</option></select></label>
-        <label>Masa üst sınırı<select id="oLimit"><option value="1">Normal</option><option value="2">2 kat</option><option value="5">5 kat</option></select></label>
-        <label>Oyun uzunluğu<select id="oRounds"><option value="0">Sınırsız</option><option value="5">5 tur</option><option value="10">10 tur</option><option value="20">20 tur</option><option value="50">50 tur</option></select></label>
+  <div id="lobbyWrap">
+    <form id="lobbyForm">
+      <h2>Casino</h2>
+      <input id="nick" maxlength="14" placeholder="Kullanıcı adın" autocomplete="username" aria-label="Kullanıcı adı">
+      <input id="invite" placeholder="Davet kodu veya link" autocapitalize="characters" autocomplete="off" aria-label="Davet kodu">
+      <div class="row"><button id="join">Koda katıl</button><button type="button" id="watch">İzle</button></div>
+      <details><summary>Oda kur</summary>
+        <div class="opts">
+          <label>Oyun<select id="oGame"><option value="rulet">Rulet</option><option value="zar">Zar (3 zar)</option><option value="blackjack">Blackjack (21)</option></select></label>
+          <label>Başlangıç parası<select id="oMoney"><option value="500">$500</option><option value="1000" selected>$1.000</option><option value="5000">$5.000</option></select></label>
+          <label>Bahis süresi<select id="oTime"><option value="15">15 sn</option><option value="30" selected>30 sn</option><option value="60">60 sn</option></select></label>
+          <label>Masa üst sınırı<select id="oLimit"><option value="1">Normal</option><option value="2">2 kat</option><option value="5">5 kat</option></select></label>
+          <label>Oyun uzunluğu<select id="oRounds"><option value="0">Sınırsız</option><option value="5">5 tur</option><option value="10">10 tur</option><option value="20">20 tur</option><option value="50">50 tur</option></select></label>
+        </div>
+        <div class="row" style="margin-top:8px"><button type="button" data-kur="2">2 kişilik</button><button type="button" data-kur="3">3 kişilik</button><button type="button" data-kur="4">4 kişilik</button></div>
+      </details>
+      <small style="margin-top:4px;opacity:.85">Tek kişilik oyna</small>
+      <div class="row">
+        <button type="button" id="solo">Rulet</button>
+        <button type="button" id="soloBj">Blackjack</button>
       </div>
-      <div class="row" style="margin-top:8px"><button type="button" data-kur="2">2 kişilik</button><button type="button" data-kur="3">3 kişilik</button><button type="button" data-kur="4">4 kişilik</button></div>
-    </details>
-    <small style="margin-top:4px;opacity:.85">Tek kişilik oyna</small>
-    <div class="row">
-      <button type="button" id="solo">Rulet</button>
-      <button type="button" id="soloBj">Blackjack</button>
-    </div>
-    <p id="lobbyMsg" role="status"></p>
-    <details id="top" hidden><summary>Tüm zamanların sıralaması</summary><ol></ol></details>
-    <button type="button" id="install" hidden>Uygulama olarak kur</button>
-  </form>
+      <p id="lobbyMsg" role="status"></p>
+      <details id="top" hidden><summary>Tüm zamanların sıralaması</summary><ol></ol></details>
+      <button type="button" id="install" hidden>Uygulama olarak kur</button>
+    </form>
+    <aside id="acctCard" aria-label="Hesap paneli">
+      <div class="acct-head">
+        <h3>Hesap</h3>
+        <span id="acctBadge" class="acct-badge">Misafir</span>
+      </div>
+      <div class="acct-user">
+        <span>Oyuncu</span>
+        <strong id="acctName">—</strong>
+      </div>
+      <label>Hesap PIN'i (isteğe bağlı)
+        <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="4–8 rakam" autocomplete="current-password" aria-label="Hesap PIN'i">
+      </label>
+      <div class="row">
+        <button type="button" id="acctSave">PIN Kaydet</button>
+        <button type="button" id="acctClear">Çıkış / Misafir</button>
+      </div>
+      <p id="acctMsg" role="status"></p>
+      <p class="acct-note">PIN girersen çevrimiçi odalarda skorların ve istatistiklerin hesabına kaydedilir. Boş bırakırsan misafir olarak oynarsın.</p>
+    </aside>
+  </div>
 </div>
 <script>
 (() => {
@@ -3537,6 +3575,38 @@ var qrcode = function() {
     entering = b;
     document.querySelectorAll("[data-kur], #join, #watch").forEach(el => el.disabled = b);
   }
+  // --- hesap paneli senkronu ---
+  const acctSay = t => $("acctMsg").textContent = t;
+  const savedPin = recall("rulet-pin") || "";
+  if (savedPin) $("pin").value = savedPin;
+  function syncAcct() {
+    const ad = nick.value.trim();
+    const p = $("pin").value.trim();
+    $("acctName").textContent = ad || "—";
+    const ok = /^\d{4,8}$/.test(p);
+    $("acctBadge").textContent = ok ? "PIN hazır" : "Misafir";
+    $("acctBadge").classList.toggle("active", ok);
+  }
+  nick.addEventListener("input", syncAcct);
+  $("pin").addEventListener("input", syncAcct);
+  $("acctSave").onclick = () => {
+    const p = $("pin").value.trim();
+    if (!/^\d{4,8}$/.test(p)) {
+      acctSay("PIN 4–8 rakamdan oluşmalı.");
+      $("pin").focus();
+      return;
+    }
+    remember("rulet-pin", p);
+    syncAcct();
+    acctSay("PIN bu oturum için kaydedildi.");
+  };
+  $("acctClear").onclick = () => {
+    $("pin").value = "";
+    remember("rulet-pin", null);
+    syncAcct();
+    acctSay("Misafir moduna geçildi.");
+  };
+  syncAcct();
   async function enter(name, data) {
     if (entering) return;
     startAudio();
@@ -3550,11 +3620,6 @@ var qrcode = function() {
     const ad = needName();
     if (!ad) return;
     const para = Number($("oMoney").value);
-    if (para === 0 && !$("pin").value.trim()) {
-      lobbySay("Kalıcı bakiyeli oda için 4–8 rakamlı PIN yaz.");
-      $("pin").focus();
-      return;
-    }
     enter("kur", { ad, kisi: Number(b.dataset.kur), oyun: $("oGame").value, para,
       sure: Number($("oTime").value), limit: Number($("oLimit").value), turlar: Number($("oRounds").value) });
   });
