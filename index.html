@@ -213,7 +213,7 @@
 </main>
 <div id="table3d" role="dialog" aria-modal="true" aria-label="Rulet çarkı">
   <div id="bigseat"></div>
-  <div id="dicebox" hidden><div class="die"></div><div class="die"></div><div class="die"></div></div>
+  <div id="dicebox" hidden><div class="die-wrap"><div class="die"></div><div class="die-shadow"></div></div><div class="die-wrap"><div class="die"></div><div class="die-shadow"></div></div><div class="die-wrap"><div class="die"></div><div class="die-shadow"></div></div></div>
   <p id="result" role="status"></p>
   <button id="back" hidden>Masaya dön</button>
 </div>
@@ -3716,12 +3716,40 @@ var qrcode = function() {
   #dice button.win { background: #ffd96666; }
   #dice .chip { top: auto; bottom: -10px; transform: translateX(-50%); }
   @media (max-width: 560px) { #dice { grid-template-columns: repeat(4, 1fr); } #dice [data-z="kucuk"], #dice [data-z="buyuk"] { grid-column: span 2; } #dice [data-z="uclu"] { grid-column: span 4; } }
-  #dicebox { display: flex; gap: 22px; justify-content: center; margin: 30px 0; }
-  .die { width: 84px; height: 84px; padding: 10px; border-radius: 18px; background: linear-gradient(145deg, #fff, #d9d2c0); box-shadow: 0 16px 22px #000a, inset 0 -5px 8px #0003; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); }
-  .die i { width: 15px; height: 15px; margin: auto; border-radius: 50%; background: #111; }
-  .die.roll { animation: roll .42s linear infinite; }
-  @keyframes roll { 25% { transform: translateY(-34px) rotate(95deg); } 50% { transform: translateY(0) rotate(180deg) scale(.92); } 75% { transform: translateY(-18px) rotate(275deg); } 100% { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .die.roll { animation: none; } }
+  #dicebox { --ds: 84px; display: flex; gap: 36px; justify-content: center; align-items: center; margin: 26px auto; padding: 34px 38px 30px; max-width: 460px;
+    perspective: 920px; border-radius: 26px; border: 6px solid var(--wood); outline: 2px solid var(--brass);
+    background: radial-gradient(ellipse at 50% 35%, #1d7550, #124b33 65%, #0a2d1e);
+    box-shadow: inset 0 14px 32px #000a, inset 0 0 0 1px rgba(255, 217, 102, .25), 0 18px 38px #000c; }
+  .die-wrap { position: relative; width: var(--ds); height: calc(var(--ds) + 22px); display: flex; align-items: center; justify-content: center; transform-style: preserve-3d; }
+  .die { position: relative; width: var(--ds); height: var(--ds); transform-style: preserve-3d; transition: transform .35s cubic-bezier(.22, 1, .36, 1); will-change: transform; }
+  .die.rolling { transition: none !important; }
+  .die-face { position: absolute; inset: 0; padding: 11px; border-radius: 15px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+    background: radial-gradient(circle at 28% 24%, #ffffff 0%, #f6efe0 58%, #ddd3be 100%);
+    border: 1.5px solid #cbbda0;
+    box-shadow: inset 0 2px 4px rgba(255,255,255,.9), inset 0 -5px 10px rgba(72,56,34,.22); }
+  .die-face.f1 { transform: rotateY(0deg) translateZ(calc(var(--ds) / 2)); }
+  .die-face.f6 { transform: rotateY(180deg) translateZ(calc(var(--ds) / 2)); }
+  .die-face.f3 { transform: rotateY(90deg) translateZ(calc(var(--ds) / 2)); }
+  .die-face.f4 { transform: rotateY(-90deg) translateZ(calc(var(--ds) / 2)); }
+  .die-face.f2 { transform: rotateX(90deg) translateZ(calc(var(--ds) / 2)); }
+  .die-face.f5 { transform: rotateX(-90deg) translateZ(calc(var(--ds) / 2)); }
+  .die .pip { width: 15px; height: 15px; margin: auto; border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #444 0%, #141414 68%, #000 100%);
+    box-shadow: inset 0 1px 3px #000c, 0 1px 0 rgba(255,255,255,.65); }
+  .die .pip.red { width: 19px; height: 19px;
+    background: radial-gradient(circle at 35% 32%, #e0464e 0%, #a81820 68%, #5e080d 100%);
+    box-shadow: inset 0 1px 3px #300000, 0 1px 0 rgba(255,255,255,.6); }
+  .die-shadow { position: absolute; bottom: -2px; left: 50%; width: calc(var(--ds) * .9); height: 16px; margin-left: calc(var(--ds) * -.45); border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,.62) 0%, rgba(0,0,0,.22) 55%, transparent 78%);
+    filter: blur(2px); pointer-events: none; transition: transform .25s ease, opacity .25s ease; opacity: .72; }
+  @media (max-width: 520px) {
+    #dicebox { --ds: 64px; gap: 22px; padding: 26px 20px 24px; }
+    .die-face { padding: 8px; border-radius: 12px; }
+    .die .pip { width: 11px; height: 11px; }
+    .die .pip.red { width: 14px; height: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .die, .die-shadow { transition: none; } }
   .zarrules { display: none; } body.zar .zarrules { display: block; }
   body.zar .more > details, body.zar .more > p:has(small):not(.zarrules) { display: none; }
   body.zar #seat, body.zar #bigseat, body.zar .felt, body.zar .bar:has(#near), body.zar #history { display: none; }
@@ -3935,10 +3963,28 @@ var qrcode = function() {
   rules.append(make("small", "Üç zar atılır. Küçük (4–10) ve Büyük (11–17) 1:1 öder, üç zar aynı gelirse kaybeder. Üçlü: herhangi üç aynı sayı, 30:1. Sayılar: toplamı bilirsen düğmede yazan oran. Masa alt sınırı $5."));
   document.querySelector("details.more").append(rules);
   const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
-  function face(die, n) {
-    die.replaceChildren(...PIPS[n].map(p => { const i = make("i"); i.style.gridArea = `${Math.floor(p / 3) + 1} / ${p % 3 + 1}`; return i; }));
+  // Karşılıklı yüzler 7 edecek şekilde gerçek casino zarı dizilimi: 1↔6, 2↔5, 3↔4
+  const DIE_ROT = { 1: [0, 0], 6: [0, 180], 3: [0, -90], 4: [0, 90], 2: [-90, 0], 5: [90, 0] };
+  function makeDieFace(n) {
+    const f = make("div", undefined, "die-face f" + n);
+    f.append(...PIPS[n].map(p => {
+      const pip = make("i", undefined, n === 1 ? "pip red" : "pip");
+      pip.style.gridArea = `${Math.floor(p / 3) + 1} / ${p % 3 + 1}`;
+      return pip;
+    }));
+    return f;
   }
-  document.querySelectorAll(".die").forEach(d => face(d, 1));
+  function buildDie3D(die) {
+    if (die.dataset.d3 === "1") return;
+    die.dataset.d3 = "1";
+    die.replaceChildren(...[1, 2, 3, 4, 5, 6].map(makeDieFace));
+  }
+  function face(die, n, yaw = 0) {
+    buildDie3D(die);
+    const [rx, ry] = DIE_ROT[n] || [0, 0];
+    die.style.transform = `translate3d(0, 0, 0) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${yaw}deg)`;
+  }
+  document.querySelectorAll(".die").forEach((d, i) => face(d, [1, 4, 6][i % 3], (i - 1) * 10));
   const zarWins = (k, z) => {
     const s = z[0] + z[1] + z[2], triple = z[0] === z[1] && z[1] === z[2];
     return k === "uclu" ? triple : k === "kucuk" ? s <= 10 && !triple : k === "buyuk" ? s >= 11 && !triple : s === Number(k.slice(1));
@@ -4547,17 +4593,69 @@ var qrcode = function() {
     prepare(result);
     showWheel();
     $("dicebox").hidden = false;
+    const wraps = [...document.querySelectorAll(".die-wrap")];
     const dice = [...document.querySelectorAll(".die")];
-    dice.forEach(d => d.classList.add("roll"));
+    dice.forEach(d => d.classList.add("rolling"));
     croupier("Bahisler kapandı");
     render();
-    const dur = calm ? 800 : 3500;
+    const dur = calm ? 850 : 3400;
     const stopDice = playDiceRoll(dur);
-    const rattle = setInterval(() => { dice.forEach(d => face(d, 1 + Math.floor(Math.random() * 6))); }, 120);
+    const start = performance.now();
+    // Her zar için bağımsız 3D dönüş hedefi ve sıçrama fazı
+    const cfg = dice.map((d, i) => {
+      const target = DIE_ROT[result.n[i]] || [0, 0];
+      const baseSpins = calm ? 1 : 3 + i;
+      const yaw = (i - 1) * 14 + (Math.random() - 0.5) * 10;
+      return {
+        rx0: (Math.random() - 0.5) * 40,
+        ry0: (Math.random() - 0.5) * 40,
+        rx1: target[0] + 360 * (baseSpins + Math.floor(Math.random() * 2)),
+        ry1: target[1] + 360 * (baseSpins + 1 + Math.floor(Math.random() * 2)),
+        rz1: yaw,
+        phase: i * 0.45,
+        hop: calm ? 16 : 64 + Math.random() * 26,
+        shiftX: (Math.random() - 0.5) * 16
+      };
+    });
+    let rafId = 0, doneFlag = false;
+    const tick = now => {
+      if (doneFlag) return;
+      const u = Math.min(1, (now - start) / dur);
+      const ease = 1 - Math.pow(1 - u, 3);
+      // Yavaşlayarak sönümlenen gerçekçi sıçrama eğrisi
+      dice.forEach((d, i) => {
+        const c = cfg[i];
+        const rx = c.rx0 + (c.rx1 - c.rx0) * ease;
+        const ry = c.ry0 + (c.ry1 - c.ry0) * ease;
+        const rz = c.rz1 * ease + Math.sin(u * Math.PI * 3 + c.phase) * (1 - u) * 18;
+        const decay = Math.pow(1 - u, 1.85);
+        const hopY = Math.abs(Math.sin((u * 4.2 + c.phase * 0.35) * Math.PI)) * c.hop * decay;
+        const xOff = Math.sin(u * Math.PI * 2 + c.phase) * c.shiftX * (1 - u);
+        d.style.transform = `translate3d(${xOff.toFixed(1)}px, ${(-hopY).toFixed(1)}px, 0) rotateX(${rx.toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateZ(${rz.toFixed(1)}deg)`;
+        const sh = wraps[i]?.querySelector(".die-shadow");
+        if (sh) {
+          const s = Math.max(0.52, 1 - hopY / 115);
+          sh.style.transform = `translateX(${xOff.toFixed(1)}px) scale(${s.toFixed(2)})`;
+          sh.style.opacity = Math.max(0.28, 0.72 - hopY / 120).toFixed(2);
+        }
+      });
+      if (u < 1) rafId = requestAnimationFrame(tick);
+    };
+    if (calm) {
+      dice.forEach((d, i) => face(d, result.n[i]));
+    } else {
+      rafId = requestAnimationFrame(tick);
+    }
     setTimeout(() => {
-      clearInterval(rattle);
+      doneFlag = true;
+      cancelAnimationFrame(rafId);
       try { stopDice?.(); } catch (e) {}
-      dice.forEach((d, i) => { d.classList.remove("roll"); face(d, result.n[i]); });
+      dice.forEach((d, i) => {
+        d.classList.remove("rolling");
+        face(d, result.n[i], (i - 1) * 8);
+        const sh = wraps[i]?.querySelector(".die-shadow");
+        if (sh) { sh.style.transform = "translateX(0) scale(1)"; sh.style.opacity = "0.72"; }
+      });
       spinning = false;
       const sum = result.n[0] + result.n[1] + result.n[2];
       $("result").textContent = `Toplam ${sum}` + winnersText();
