@@ -1,0 +1,10 @@
+# Yerel bilgisayar dosyalari (buluta yuklenmez)
+baslat.bat
+baslat.py
+ngrok_ayar.json
+.tunel_url
+hesaplar.json
+OKU.txt
+__pycache__/
+*.pyc
+*.tmp

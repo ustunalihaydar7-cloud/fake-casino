@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: rulet-oyunu
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python sunucu.py
+    healthCheckPath: /api/ping
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
