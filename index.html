@@ -3308,7 +3308,90 @@ var qrcode = function() {
   .bj-hand.turn { border-color: #ffd966; box-shadow: 0 0 14px #ffd96666; }
   .bj-hand .bj-meta { font-size: .85rem; color: #e8e2d0; margin-top: 6px; }
   .bj-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; font-size: .78rem; background: #ffd966; color: #1b1608; font-weight: 700; }
-  #bjTable .bar { justify-content: center; margin-top: 10px; }
+  #bjTable .bar { justify-content: center; margin-top: 8px; }
+
+  /* --- düzenli ve kaydırmayı azaltan duyarlı yerleşim --- */
+  body { padding: clamp(4px, 1vw, 12px); }
+  main { max-width: 1260px; margin: 0 auto; padding: clamp(8px, 1.2vw, 14px); border-width: clamp(5px, 0.8vw, 10px); border-radius: clamp(16px, 2.2vw, 26px); }
+  header { padding: 0 4px 8px; gap: 8px; align-items: center; }
+  h1 { font-size: clamp(1.5rem, 3vw, 2.1rem); }
+  #menuBtn { height: 34px; padding: 0 12px; font-size: .88rem; }
+  .stats { gap: clamp(12px, 2.5vw, 24px); font-size: .82rem; }
+  .stats strong { font-size: clamp(1.05rem, 2.2vw, 1.35rem); line-height: 1.1; }
+  .layout { margin-top: 8px; gap: 8px; }
+  .layout > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; }
+  #message { margin: 0; padding: 6px 10px; font-size: .95rem; line-height: 1.25; border-radius: 6px; }
+  .bar { margin: 0; gap: 6px; }
+  button, select { height: 38px; padding: 0 10px; font-size: .9rem; }
+  .bar .coin { width: 46px; height: 46px; font-size: .88rem; }
+  .bar .coin[aria-pressed="true"] { transform: translateY(-5px); }
+  .bar #spin { flex: 1 1 100%; height: 44px; font-size: 1.08rem; letter-spacing: .02em; }
+  .bar:has(#spin) button:not(#spin) { flex: 1 1 auto; }
+  .bar:has(#near) { flex-wrap: nowrap; }
+  .bar:has(#near) select { flex: 1 1 auto; min-width: 0; }
+  .bar:has(#near) button { flex: 0 0 auto; white-space: nowrap; }
+  .felt { padding: 4px 2px; }
+  body.online .felt { padding-top: 38px; }
+  #room { margin: 0; padding: 6px 10px; border-radius: 10px; background: #00000033; }
+  #roomCode { font-size: 1.2rem; }
+  #social { margin-top: 8px; gap: 8px; }
+  #social > div { padding: 8px; }
+  #log { height: 118px; }
+  details.more { margin: 8px auto 0; padding: 6px 10px; border-radius: 10px; background: #00000028; border: 1px solid #efe6cc33; }
+  details.more > summary { font-weight: 700; font-size: .92rem; padding: 4px 0; color: #f6e7b8; }
+  details.more #history { height: 146px; margin: 8px auto; }
+  details.more .bar { justify-content: center; gap: 8px 14px; margin: 8px 0; }
+  #lobby form { padding: 16px; gap: 8px; }
+  #lobby h2 { font-size: 1.7rem; }
+
+  @media (min-width: 960px) {
+    .layout > section { grid-template-columns: 320px minmax(0, 1fr); gap: 8px 16px; }
+    #room { grid-column: 1 / -1; }
+    #seat { grid-column: 1; grid-row: 2 / span 3; width: 100%; max-width: 320px; margin: 0 auto; }
+    #message { grid-column: 2; grid-row: 2; }
+    .felt { grid-column: 2; grid-row: 3; }
+    #coins { grid-column: 2; grid-row: 4; justify-content: center; }
+    .bar:has(#near) { grid-column: 1; grid-row: 5; }
+    .bar:has(#spin) { grid-column: 2; grid-row: 5; }
+    #board button { min-height: 46px; font-size: 1.08rem; }
+    #board [data-k="n0"]::before { width: 32px; height: 48px; }
+    #board .num::before { inset: 5px 5px; }
+    #board [data-k="red"]::before, #board [data-k="black"]::before { width: 32px; height: 32px; left: calc(50% - 16px); top: calc(50% - 16px); }
+    .chip { width: 30px; height: 30px; font-size: .7rem; line-height: 30px; }
+    body.zar .layout > section, body.bj .layout > section { grid-template-columns: minmax(0, 1fr); max-width: 860px; margin: 0 auto; width: 100%; }
+    body.zar #room, body.zar #dice, body.zar #message, body.zar #coins, body.zar .bar:has(#spin),
+    body.bj #room, body.bj #bjTable, body.bj #message, body.bj #coins { grid-column: 1; grid-row: auto; }
+  }
+
+  @media (max-width: 959px) {
+    #seat { width: min(100%, 210px); margin: 0 auto; }
+    #board button { min-height: 38px; font-size: 1rem; }
+    #board .num::before { inset: 4px 4px; }
+    #board [data-k="n0"]::before { width: 28px; height: 42px; }
+    #board [data-k="red"]::before, #board [data-k="black"]::before { width: 26px; height: 26px; left: calc(50% - 13px); top: calc(50% - 13px); }
+    .chip { width: 28px; height: 28px; font-size: .66rem; line-height: 28px; }
+    .bar .coin { width: 42px; height: 42px; font-size: .82rem; }
+    .bar:has(#spin) button:not(#spin) { flex: 1 1 calc(33.33% - 6px); font-size: .82rem; padding: 0 6px; }
+    .bar:has(#near) button { font-size: .84rem; padding: 0 8px; }
+    #bjTable { margin: 4px 0; padding: 10px; }
+    .bj-zone { margin-bottom: 8px; }
+    .bj-cards { min-height: 76px; gap: 6px; }
+    .bj-card { width: 52px; height: 74px; padding: 4px 5px; font-size: .95rem; }
+    .bj-players { margin: 8px 0; gap: 6px; }
+    .bj-hand { padding: 8px; }
+    #dice { margin: 6px 0; padding-top: 24px; gap: 5px; }
+    #dice button { min-height: 48px; font-size: .88rem; }
+  }
+
+  @media (max-width: 520px) {
+    #seat { width: min(100%, 165px); }
+    #board { padding: 0 10px; }
+    #board button { min-height: 34px; font-size: .92rem; }
+    #board button.hot { width: 22px; height: 22px; }
+    header { gap: 4px 8px; }
+    .stats { gap: 10px; }
+    .stats strong { font-size: 1rem; }
+  }
 </style>
 <div id="lobby">
   <form id="lobbyForm">
