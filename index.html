@@ -128,7 +128,7 @@
 <body>
 <main>
   <header>
-    <h1>Rulet</h1>
+    <div style="display:flex;align-items:center;gap:12px"><h1>Rulet</h1><button type="button" id="menuBtn" style="padding:6px 12px;font-size:.9rem">Menü</button></div>
     <div class="stats"><div>Bakiye<strong id="balance">$1.000</strong></div><div>Masada<strong id="table">$0</strong></div><div>Net<strong id="net">$0</strong></div></div>
   </header>
   <div class="layout"><section>
@@ -137,6 +137,20 @@
     <div id="qrBox" hidden><div id="qr"></div><div id="link"></div></div><div id="players"></div>
     <div id="winner" hidden><div id="winnerText"></div><button id="again">Yeni oyun</button></div></div>
   <div id="dice" aria-label="Zar bahis masası" hidden></div>
+  <div id="bjTable" aria-label="Blackjack masası" hidden>
+    <div class="bj-zone"><div class="bj-title">Kasa <span id="bjDealerPts"></span></div><div id="bjDealerCards" class="bj-cards"></div></div>
+    <div id="bjPlayers" class="bj-players"></div>
+    <div id="bjActions" class="bar" hidden>
+      <button type="button" id="bjHit">Kart çek</button>
+      <button type="button" id="bjStand">Kal</button>
+      <button type="button" id="bjDouble">İkiye katla</button>
+    </div>
+    <div id="bjBetRow" class="bar">
+      <button type="button" id="bjBetBtn">Bahis ekle</button>
+      <button type="button" id="bjClearBtn">Bahsi temizle</button>
+      <button type="button" id="bjDealBtn">Dağıt</button>
+    </div>
+  </div>
   <p id="message" role="status">Fiş seçip masaya koy.</p>
   <div class="felt"><div id="board" aria-label="Bahis masası"></div></div>
   <div class="bar" id="coins" aria-label="Fiş değeri"></div>
@@ -3275,19 +3289,37 @@ var qrcode = function() {
   .zarrules { display: none; } body.zar .zarrules { display: block; }
   body.zar .more > details, body.zar .more > p:has(small):not(.zarrules) { display: none; }
   body.zar #seat, body.zar #bigseat, body.zar .felt, body.zar .bar:has(#near), body.zar #history { display: none; }
-  body.online #wipe, body.online #stats, body.online #hotcold, body.online label:has(#auto), body.online #buy.hide { display: none; }
-  body.watch #coins, body.watch .bar:has(#near), body.watch .bar:has(#spin) #undo, body.watch #clear, body.watch #repeat, body.watch #double, body.watch #spin { display: none; }
+  body.online #wipe, body.online #stats, body.online #hotcold, body.online label:has(#auto), body.online #buy.hide, body.online #menuBtn { display: none; }
+  body.watch #coins, body.watch .bar:has(#near), body.watch .bar:has(#spin) #undo, body.watch #clear, body.watch #repeat, body.watch #double, body.watch #spin, body.watch #bjActions, body.watch #bjBetRow { display: none; }
+  .bjrules { display: none; } body.bj .bjrules { display: block; }
+  body.bj #seat, body.bj #bigseat, body.bj .felt, body.bj .bar:has(#near), body.bj #history, body.bj #dice, body.bj .bar:has(#spin) { display: none; }
+  body.bj .more > details, body.bj .more > p:has(small):not(.bjrules) { display: none; }
+  #bjTable { margin: 16px 0; padding: 18px; border-radius: 20px; background: radial-gradient(circle at 50% 35%, #1d704d, #0f442f); border: 2px solid #d4af3766; box-shadow: inset 0 0 30px #0006; }
+  .bj-zone { text-align: center; margin-bottom: 14px; }
+  .bj-title { font-weight: 700; color: #f6e7b8; margin-bottom: 8px; }
+  .bj-title span { color: #ffd966; margin-left: 6px; }
+  .bj-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 92px; align-items: center; }
+  .bj-card { width: 60px; height: 86px; border-radius: 10px; background: linear-gradient(155deg, #fff, #ece6d8); color: #161616; box-shadow: 0 6px 14px #0006; display: flex; flex-direction: column; justify-content: space-between; padding: 6px 7px; font-weight: 800; font-size: 1.05rem; user-select: none; }
+  .bj-card.red { color: #c0282c; }
+  .bj-card.back { background: repeating-linear-gradient(45deg, #1b3d6f, #1b3d6f 6px, #122a4e 6px, #122a4e 12px); border: 2px solid #fff9; color: #fff; align-items: center; justify-content: center; font-size: 1.6rem; }
+  .bj-card .suit { font-size: 1.45rem; text-align: center; line-height: 1; }
+  .bj-players { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 14px 0; }
+  .bj-hand { padding: 10px; border-radius: 14px; background: #00000033; border: 1.5px solid #ffffff22; text-align: center; }
+  .bj-hand.turn { border-color: #ffd966; box-shadow: 0 0 14px #ffd96666; }
+  .bj-hand .bj-meta { font-size: .85rem; color: #e8e2d0; margin-top: 6px; }
+  .bj-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; font-size: .78rem; background: #ffd966; color: #1b1608; font-weight: 700; }
+  #bjTable .bar { justify-content: center; margin-top: 10px; }
 </style>
 <div id="lobby">
   <form id="lobbyForm">
-    <h2>Rulet</h2>
+    <h2>Rulet · Zar · Blackjack</h2>
     <input id="nick" maxlength="14" placeholder="Kullanıcı adın" autocomplete="username" aria-label="Kullanıcı adı">
     <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (isteğe bağlı, kalıcı hesap)" autocomplete="current-password" aria-label="PIN">
     <input id="invite" placeholder="Davet kodu veya link" autocapitalize="characters" autocomplete="off" aria-label="Davet kodu">
     <div class="row"><button id="join">Koda katıl</button><button type="button" id="watch">İzle</button></div>
     <details><summary>Oda kur</summary>
       <div class="opts">
-        <label>Oyun<select id="oGame"><option value="rulet">Rulet</option><option value="zar">Zar (3 zar)</option></select></label>
+        <label>Oyun<select id="oGame"><option value="rulet">Rulet</option><option value="zar">Zar (3 zar)</option><option value="blackjack">Blackjack (21)</option></select></label>
         <label>Başlangıç parası<select id="oMoney"><option value="500">$500</option><option value="1000" selected>$1.000</option><option value="5000">$5.000</option><option value="0">Hesap bakiyem (kalıcı)</option></select></label>
         <label>Bahis süresi<select id="oTime"><option value="15">15 sn</option><option value="30" selected>30 sn</option><option value="60">60 sn</option></select></label>
         <label>Masa üst sınırı<select id="oLimit"><option value="1">Normal</option><option value="2">2 kat</option><option value="5">5 kat</option></select></label>
@@ -3296,6 +3328,7 @@ var qrcode = function() {
       <div class="row" style="margin-top:8px"><button type="button" data-kur="2">2 kişilik</button><button type="button" data-kur="3">3 kişilik</button><button type="button" data-kur="4">4 kişilik</button></div>
     </details>
     <button type="button" id="solo">Tek başıma rulet oyna</button>
+    <button type="button" id="soloBj">Tek başıma blackjack oyna</button>
     <p id="lobbyMsg" role="status"></p>
     <details id="top" hidden><summary>Tüm zamanların sıralaması</summary><ol></ol></details>
     <button type="button" id="install" hidden>Uygulama olarak kur</button>
@@ -3420,7 +3453,175 @@ var qrcode = function() {
   }
   $("lobbyForm").onsubmit = e => { e.preventDefault(); join(false); };
   $("watch").onclick = () => join(true);
-  $("solo").onclick = () => { if (needName()) closeLobby(); };
+  // --- blackjack kuralları & kart çizimi ---
+  const bjRules = make("p", undefined, "bjrules");
+  bjRules.append(make("small", "21'e en yakın olan kazanır. A=1 veya 11, J/Q/K=10. İlk 2 kartta 21 (Blackjack) 3:2 öder. Kasa 17'ye ulaşana kadar çeker. Masa alt sınırı $5."));
+  document.querySelector("details.more").append(bjRules);
+  const BJ_RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+  const BJ_SUITS = ["♠", "♥", "♦", "♣"];
+  const bjScore = cards => {
+    let sum = 0, aces = 0;
+    for (const c of cards || []) {
+      if (c.d === "A") { sum += 11; aces++; }
+      else if (["J", "Q", "K"].includes(c.d)) sum += 10;
+      else if (c.d !== "?") sum += Number(c.d);
+    }
+    while (sum > 21 && aces > 0) { sum -= 10; aces--; }
+    return sum;
+  };
+  const bjCardEl = c => {
+    if (!c || c.d === "?") return make("div", "🂠", "bj-card back");
+    const el = make("div", undefined, "bj-card" + (c.s === "♥" || c.s === "♦" ? " red" : ""));
+    el.append(make("div", c.d), make("div", c.s, "suit"), make("div", c.d));
+    el.lastChild.style.textAlign = "right";
+    return el;
+  };
+  const bjDurumMetin = d => ({
+    oyun: "Oynuyor", kal: "Kaldı", bust: "Battı", bj: "Blackjack!",
+    blackjack: "Blackjack! 🏆", kazandı: "Kazandı", berabere: "Berabere", kaybetti: "Kaybetti", battı: "Battı", yok: "Bekliyor"
+  })[d] || "";
+
+  let soloBjMode = false;
+  let sbj = { phase: "bet", bet: 0, deck: [], player: [], dealer: [], msg: "" };
+  const makeDeck = () => {
+    const d = [];
+    for (const s of BJ_SUITS) for (const r of BJ_RANKS) d.push({ d: r, s });
+    for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+    return d;
+  };
+  function renderSoloBj() {
+    if (!soloBjMode || me) return;
+    document.body.classList.add("bj");
+    document.body.classList.remove("zar", "watch");
+    $("bjTable").hidden = false;
+    $("dice").hidden = true;
+    document.querySelector("h1").textContent = "Blackjack";
+    const hideDealer = sbj.phase === "play" && sbj.dealer.length >= 2;
+    const shownDealer = hideDealer ? [sbj.dealer[0], { d: "?", s: "?" }] : sbj.dealer;
+    $("bjDealerCards").replaceChildren(...shownDealer.map(bjCardEl));
+    $("bjDealerPts").textContent = shownDealer.length ? `(${bjScore(shownDealer)})` : "";
+    const box = make("div", undefined, "bj-hand" + (sbj.phase === "play" ? " turn" : ""));
+    const head = make("div", `${nick.value.trim() || "Sen"}`);
+    if (sbj.player.length) head.append(make("span", `${bjScore(sbj.player)} puan`, "bj-badge"));
+    const cards = make("div", undefined, "bj-cards");
+    cards.append(...sbj.player.map(bjCardEl));
+    const meta = make("div", `Bahis: ${money(sbj.bet)}${sbj.msg ? " · " + sbj.msg : ""}`, "bj-meta");
+    box.append(head, cards, meta);
+    $("bjPlayers").replaceChildren(box);
+    $("bjActions").hidden = sbj.phase !== "play";
+    $("bjBetRow").hidden = sbj.phase === "play";
+    $("bjDouble").disabled = !(sbj.phase === "play" && sbj.player.length === 2 && state.balance >= sbj.bet);
+    $("bjDealBtn").disabled = sbj.bet < 5;
+    $("bjClearBtn").disabled = sbj.bet <= 0;
+    $("bjBetBtn").disabled = state.balance < chipValue;
+    $("balance").textContent = money(state.balance);
+    $("table").textContent = money(sbj.bet);
+    $("net").textContent = signed(state.balance + sbj.bet - state.bought);
+    $("buy").classList.toggle("hide", state.balance >= 5 || sbj.bet > 0);
+  }
+  function finishSoloBj(note) {
+    sbj.phase = "done";
+    while (bjScore(sbj.dealer) < 17) sbj.dealer.push(sbj.deck.pop());
+    const pScore = bjScore(sbj.player), dScore = bjScore(sbj.dealer);
+    const pBj = pScore === 21 && sbj.player.length === 2;
+    const dBj = dScore === 21 && sbj.dealer.length === 2;
+    let pay = 0, label = note || "";
+    if (pScore > 21) { pay = 0; label = "Battın (21'i geçtin)!"; }
+    else if (pBj && !dBj) { pay = Math.floor(sbj.bet * 5 / 2); label = `BLACKJACK! +${money(pay - sbj.bet)}`; }
+    else if (pBj && dBj) { pay = sbj.bet; label = "Berabere (ikili Blackjack)."; }
+    else if (dBj) { pay = 0; label = "Kasa Blackjack yaptı."; }
+    else if (dScore > 21 || pScore > dScore) { pay = sbj.bet * 2; label = `Kazandın! +${money(pay - sbj.bet)}`; }
+    else if (pScore === dScore) { pay = sbj.bet; label = "Berabere! Bahsin iade edildi."; }
+    else { pay = 0; label = `Kaybettin (Kasa ${dScore}).`; }
+    state.balance += pay;
+    sbj.msg = label;
+    sbj.bet = 0;
+    sbj.phase = "bet";
+    say(label);
+    (pay > 0 ? [523, 659, 784] : [392, 294]).forEach((f, i) => tone(f, 0.2, 0.1, i * 0.1));
+    try { save(); } catch (e) {}
+    renderSoloBj();
+  }
+  function bindSoloBj() {
+    $("bjBetBtn").onclick = () => {
+      if (me || !soloBjMode || sbj.phase !== "bet") return;
+      if (chipValue > state.balance) return fail("Bakiyen yetersiz.");
+      if (sbj.bet + chipValue > 1000) return fail("Masa üst sınırı $1.000.");
+      state.balance -= chipValue; sbj.bet += chipValue; sbj.msg = ""; chipSound();
+      renderSoloBj();
+    };
+    $("bjClearBtn").onclick = () => {
+      if (me || !soloBjMode || sbj.phase !== "bet" || !sbj.bet) return;
+      state.balance += sbj.bet; sbj.bet = 0; sbj.msg = "";
+      renderSoloBj();
+    };
+    $("bjDealBtn").onclick = () => {
+      if (me || !soloBjMode || sbj.phase !== "bet") return;
+      if (sbj.bet < 5) return fail("Masa alt sınırı $5.");
+      sbj.deck = makeDeck();
+      sbj.player = [sbj.deck.pop(), sbj.deck.pop()];
+      sbj.dealer = [sbj.deck.pop(), sbj.deck.pop()];
+      sbj.phase = "play"; sbj.msg = "";
+      chipSound();
+      if (bjScore(sbj.player) === 21) return finishSoloBj("Blackjack!");
+      say("Kart çek veya Kal seç.");
+      renderSoloBj();
+    };
+    $("bjHit").onclick = () => {
+      if (me || !soloBjMode || sbj.phase !== "play") return;
+      sbj.player.push(sbj.deck.pop());
+      tone(620, 0.06, 0.08, 0, "triangle");
+      if (bjScore(sbj.player) > 21) return finishSoloBj();
+      if (bjScore(sbj.player) === 21) return finishSoloBj();
+      renderSoloBj();
+    };
+    $("bjStand").onclick = () => {
+      if (me || !soloBjMode || sbj.phase !== "play") return;
+      finishSoloBj();
+    };
+    $("bjDouble").onclick = () => {
+      if (me || !soloBjMode || sbj.phase !== "play" || sbj.player.length !== 2) return;
+      if (state.balance < sbj.bet) return fail("Bakiyen yetersiz.");
+      state.balance -= sbj.bet; sbj.bet *= 2;
+      sbj.player.push(sbj.deck.pop());
+      chipSound();
+      finishSoloBj();
+    };
+  }
+  bindSoloBj();
+
+  $("menuBtn").onclick = () => {
+    if (me) return;
+    if (soloBjMode && sbj.bet > 0 && sbj.phase === "bet") { state.balance += sbj.bet; sbj.bet = 0; }
+    soloBjMode = false;
+    document.body.classList.remove("bj", "zar");
+    $("bjTable").hidden = true;
+    $("dice").hidden = true;
+    document.querySelector("h1").textContent = "Rulet";
+    $("auto").checked = false;
+    try { hideWheel(); } catch (e) {}
+    try { render(); } catch (e) {}
+    lobby.hidden = false;
+    main.inert = true;
+  };
+  $("solo").onclick = () => {
+    if (!needName()) return;
+    soloBjMode = false;
+    document.body.classList.remove("bj", "zar");
+    $("bjTable").hidden = true;
+    document.querySelector("h1").textContent = "Rulet";
+    closeLobby();
+    render();
+  };
+  $("soloBj").onclick = () => {
+    if (!needName()) return;
+    startAudio();
+    soloBjMode = true;
+    sbj = { phase: "bet", bet: 0, deck: [], player: [], dealer: [], msg: "" };
+    closeLobby();
+    say("Fiş seçip Bahis ekle ve Dağıt.");
+    renderSoloBj();
+  };
 
   function start(session) {
     me = session;
@@ -3457,6 +3658,12 @@ var qrcode = function() {
     undo = () => bet("geri");
     $("undo").onclick = undo;
     $("clear").onclick = () => bet("temizle");
+    $("bjBetBtn").onclick = () => { if (room?.oyun === "blackjack") place("bj", chipValue); };
+    $("bjClearBtn").onclick = () => { if (room?.oyun === "blackjack") bet("temizle"); };
+    $("bjDealBtn").onclick = () => { if (room?.oyun === "blackjack") bet("hazir"); };
+    $("bjHit").onclick = () => send("kart");
+    $("bjStand").onclick = () => send("kal");
+    $("bjDouble").onclick = () => send("katla");
     $("spin").onclick = () => bet("hazir");
     $("buy").onclick = () => bet("kasa");
     $("sit").onclick = () => send("otur");
@@ -3581,12 +3788,46 @@ var qrcode = function() {
     return b;
   }
 
+  function renderOnlineBj() {
+    if (!room || room.oyun !== "blackjack") return;
+    const bj = room.bj || { asama: "bahis", sira: null, kasa: [], kasa_puan: 0 };
+    const kasaCards = bj.kasa || [];
+    $("bjDealerCards").replaceChildren(...kasaCards.map(bjCardEl));
+    $("bjDealerPts").textContent = kasaCards.length ? `(${bj.kasa_puan})` : "";
+    const mine = room.oyuncular.find(p => p.koltuk === room.ben.koltuk);
+    const myTurn = bj.asama === "oyun" && bj.sira === room.ben.koltuk && !room.ben.izleyici;
+    $("bjPlayers").replaceChildren(...room.oyuncular.map(p => {
+      const box = make("div", undefined, "bj-hand" + (bj.asama === "oyun" && bj.sira === p.koltuk ? " turn" : ""));
+      const head = make("div", `${p.ad}${p.koltuk === room.ben.koltuk ? " (sen)" : ""}`);
+      if (p.bj_el?.length) head.append(make("span", `${p.bj_puan} puan`, "bj-badge"));
+      const cards = make("div", undefined, "bj-cards");
+      cards.append(...(p.bj_el || []).map(bjCardEl));
+      const dTxt = bjDurumMetin(p.bj_durum);
+      const meta = make("div", `Bahis: ${money(p.bahis?.bj || 0)}${dTxt ? " · " + dTxt : ""}`, "bj-meta");
+      box.append(head, cards, meta);
+      return box;
+    }));
+    $("bjActions").hidden = !myTurn;
+    $("bjBetRow").hidden = room.ben.izleyici || bj.asama === "oyun" || !!room.bitti;
+    $("bjDealBtn").textContent = mine?.hazir ? "Hazırsın (vazgeç)" : "Hazırım / Dağıt";
+    $("bjDouble").disabled = !(myTurn && mine?.bj_el?.length === 2 && room.ben.bakiye >= (mine?.bahis?.bj || 0));
+    $("bjBetBtn").disabled = room.ben.bakiye < chipValue || !!room.bitti;
+    $("bjClearBtn").disabled = !(mine?.bahis?.bj > 0) || !!room.bitti;
+    if (myTurn) say("Sıra sende! Kart çek, Kal veya İkiye katla.");
+    else if (bj.asama === "oyun") {
+      const p = room.oyuncular.find(x => x.koltuk === bj.sira);
+      if (p) say(`${p.ad} oynuyor…`);
+    }
+  }
+
   function apply() {
     const mine = room.oyuncular.find(p => p.koltuk === room.ben.koltuk);
     document.body.classList.toggle("zar", room.oyun === "zar");
+    document.body.classList.toggle("bj", room.oyun === "blackjack");
     document.body.classList.toggle("watch", room.ben.izleyici);
     $("dice").hidden = room.oyun !== "zar";
-    document.querySelector("h1").textContent = room.oyun === "zar" ? "Zar" : "Rulet";
+    $("bjTable").hidden = room.oyun !== "blackjack";
+    document.querySelector("h1").textContent = room.oyun === "zar" ? "Zar" : room.oyun === "blackjack" ? "Blackjack" : "Rulet";
     state.balance = room.ben.bakiye;
     state.bought = room.ben.alinan || room.ben.bakiye;
     state.last = room.ben.son;
@@ -3596,6 +3837,7 @@ var qrcode = function() {
     if (onTable()) { paidOut = {}; document.querySelectorAll(".win").forEach(e => e.classList.remove("win")); }
     if (room.oyun === "zar" && room.gecmis.length && $("message").textContent.startsWith("Fiş seç")) say(`Son toplamlar: ${room.gecmis.join(", ")}`);
     render();
+    renderOnlineBj();
   }
 
   const winnersText = () => {
@@ -3612,6 +3854,13 @@ var qrcode = function() {
     return mine;
   }
   function play(result) {
+    if (room.oyun === "blackjack") {
+      apply();
+      const won = result.oyuncular.find(p => p.koltuk === room.ben.koltuk)?.odenen;
+      say(`Kasa: ${result.n}` + winnersText());
+      (won ? [523, 659, 784] : [392, 294]).forEach((f, i) => tone(f, 0.2, 0.1, i * 0.1));
+      return;
+    }
     if (room.oyun === "zar") return roll(result);
     $("dicebox").hidden = true;
     const mine = prepare(result);

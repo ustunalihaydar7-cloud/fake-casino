@@ -69,10 +69,41 @@ def zar_alanlari():
     return a
 
 
+BJ_DEGERLER = ("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K")
+BJ_RENKLER = ("♠", "♥", "♦", "♣")
+
+
+def bj_deste():
+    d = [{"d": v, "s": r} for r in BJ_RENKLER for v in BJ_DEGERLER]
+    for i in range(len(d) - 1, 0, -1):
+        j = secrets.randbelow(i + 1)
+        d[i], d[j] = d[j], d[i]
+    return d
+
+
+def el_degeri(kartlar):
+    toplam = 0
+    as_sayisi = 0
+    for k in kartlar:
+        v = k["d"]
+        if v == "A":
+            toplam += 11
+            as_sayisi += 1
+        elif v in ("J", "Q", "K"):
+            toplam += 10
+        elif v != "?":
+            toplam += int(v)
+    while toplam > 21 and as_sayisi > 0:
+        toplam -= 10
+        as_sayisi -= 1
+    return toplam
+
+
 ALANLAR = bahis_alanlari()
 OYUNLAR = {
     "rulet": {k: (lambda n, s=frozenset(nums): n in s, 36 // len(nums), ust) for k, (nums, ust) in ALANLAR.items()},
     "zar": zar_alanlari(),
+    "blackjack": {"bj": (lambda _: True, 2, 1000)},
 }
 odalar = {}
 kosul = threading.Condition()
@@ -206,6 +237,8 @@ def cevir(oda):
         o["hazir"] = False
     if not any(o["bahis"] for o in masa):
         return degisti(oda)
+    if oda["oyun"] == "blackjack":
+        return bj_baslat(oda, masa)
     oyun = OYUNLAR[oda["oyun"]]
     n = secrets.randbelow(37) if oda["oyun"] == "rulet" else [secrets.randbelow(6) + 1 for _ in range(3)]
     sonuc = []
@@ -237,7 +270,110 @@ def cevir(oda):
     degisti(oda)
 
 
+def bj_baslat(oda, masa):
+    deste = bj_deste()
+    bj = oda["bj"]
+    bj["deste"] = deste
+    bj["kasa"] = [deste.pop(), deste.pop()]
+    bj["asama"] = "oyun"
+    bj["sira"] = None
+    for o in sorted(masa, key=lambda p: p["koltuk"]):
+        if o["bahis"].get("bj", 0) >= 5:
+            kartlar = [deste.pop(), deste.pop()]
+            o["bj_el"] = kartlar
+            o["bj_durum"] = "bj" if el_degeri(kartlar) == 21 else "oyun"
+        else:
+            o["bj_el"] = []
+            o["bj_durum"] = "yok"
+    bj_ilerle(oda)
+
+
+def bj_bitir(oda):
+    bj = oda["bj"]
+    masa = sorted(oturanlar(oda), key=lambda p: p["koltuk"])
+    deste = bj["deste"]
+    while el_degeri(bj["kasa"]) < 17:
+        if not deste:
+            deste = bj_deste()
+            bj["deste"] = deste
+        bj["kasa"].append(deste.pop())
+    kasa_puan = el_degeri(bj["kasa"])
+    kasa_bj = kasa_puan == 21 and len(bj["kasa"]) == 2
+    sonuc = []
+    for o in masa:
+        yatan = o["bahis"].get("bj", 0)
+        el = o.get("bj_el", [])
+        puan = el_degeri(el) if el else 0
+        durum = o.get("bj_durum", "yok")
+        odenen = 0
+        etiket = ""
+        if yatan and el:
+            if durum == "bust" or puan > 21:
+                odenen = 0
+                etiket = "battı"
+            elif durum == "bj" and not kasa_bj:
+                odenen = yatan * 5 // 2
+                etiket = "blackjack"
+            elif durum == "bj" and kasa_bj:
+                odenen = yatan
+                etiket = "berabere"
+            elif kasa_bj:
+                odenen = 0
+                etiket = "kaybetti"
+            elif kasa_puan > 21 or puan > kasa_puan:
+                odenen = yatan * 2
+                etiket = "kazandı"
+            elif puan == kasa_puan:
+                odenen = yatan
+                etiket = "berabere"
+            else:
+                odenen = 0
+                etiket = "kaybetti"
+            o["bj_durum"] = etiket
+        sonuc.append(dict(koltuk=o["koltuk"], ad=o["ad"], bahis=o["bahis"], odenen=odenen, once=o["bakiye"],
+                            el=el, puan=puan, durum=etiket))
+        o["bakiye"] += odenen
+        if yatan:
+            o["tur"] += 1
+            o["enbuyuk"] = max(o["enbuyuk"], odenen)
+            if o["hesap"]:
+                h = hesaplar[o["hesap"]]
+                h["tur"] += 1
+                h["net"] += odenen - yatan
+                h["enbuyuk"] = max(h["enbuyuk"], odenen)
+        o["son"], o["bahis"], o["hamle"] = o["bahis"] or o["son"], {}, []
+        kaydet(oda, o)
+    if any(o["hesap"] for o in masa):
+        hesaplari_yaz()
+    oda["tur"] += 1
+    oda["oynanan"] += 1
+    oda["sonuc"] = dict(tur=oda["tur"], n=kasa_puan, kasa=list(bj["kasa"]), oyuncular=sonuc)
+    oda["gecmis"] = [kasa_puan] + oda["gecmis"][:11]
+    bj["asama"] = "bahis"
+    bj["sira"] = None
+    oda["kilit"] = time.time() + 4
+    if oda["ayar"]["turlar"] and oda["oynanan"] >= oda["ayar"]["turlar"]:
+        en = max(o["bakiye"] - o["alinan"] for o in masa)
+        oda["bitti"] = [o["ad"] for o in masa if o["bakiye"] - o["alinan"] == en]
+    degisti(oda)
+
+
+def bj_ilerle(oda):
+    bj = oda["bj"]
+    if bj["asama"] != "oyun":
+        return
+    masa = sorted(oturanlar(oda), key=lambda p: p["koltuk"])
+    siradaki = next((o for o in masa if o.get("bj_durum") == "oyun"), None)
+    if siradaki:
+        bj["sira"] = siradaki["koltuk"]
+        degisti(oda)
+    else:
+        bj_bitir(oda)
+
+
 def herkes_hazirsa(oda):
+    if oda["oyun"] == "blackjack" and oda["bj"]["asama"] == "oyun":
+        return bj_ilerle(oda)
     masa = oturanlar(oda)
     if masa and all(o["hazir"] for o in masa):
         cevir(oda)
@@ -279,17 +415,32 @@ def gorunum(oda, kod, anahtar):
     ben = oda["oyuncular"][anahtar]
     masa = sorted(oturanlar(oda), key=lambda o: o["koltuk"])
     h = hesaplar.get(ben["hesap"]) if ben["hesap"] else None
+    bj_veri = None
+    if oda["oyun"] == "blackjack":
+        bj = oda["bj"]
+        kasa_el = list(bj["kasa"])
+        gizli = bj["asama"] == "oyun" and len(kasa_el) >= 2
+        gosterilen_kasa = [kasa_el[0], {"d": "?", "s": "?"}] if gizli else kasa_el
+        bj_veri = dict(
+            asama=bj["asama"],
+            sira=bj["sira"],
+            kasa=gosterilen_kasa,
+            kasa_puan=el_degeri(gosterilen_kasa) if gosterilen_kasa else 0,
+        )
     return dict(
         kod=kod, surum=oda["surum"], oyun=oda["oyun"], kisi=oda["kisi"], ayar=oda["ayar"], tur=oda["tur"],
         oynanan=oda["oynanan"], bitti=oda["bitti"], sonuc=oda["sonuc"], gecmis=oda["gecmis"],
-        mesajlar=oda["mesajlar"], sahip=oda["sahip"] == anahtar,
+        mesajlar=oda["mesajlar"], sahip=oda["sahip"] == anahtar, bj=bj_veri,
         kalan=max(0, round(oda["sure"] - time.time())) if oda["sure"] else None,
         ben=dict(koltuk=ben["koltuk"], izleyici=ben["izleyici"], bakiye=ben["bakiye"], alinan=ben["alinan"],
                  son=ben["son"], hesap=h and dict(tur=h["tur"], net=h["net"], enbuyuk=h["enbuyuk"])),
         izleyiciler=[o["ad"] for o in oda["oyuncular"].values() if o["izleyici"]],
         oyuncular=[dict(koltuk=o["koltuk"], ad=o["ad"], bakiye=o["bakiye"], bahis=o["bahis"], hazir=o["hazir"],
                         net=o["bakiye"] + sum(o["bahis"].values()) - o["alinan"], tur=o["tur"],
-                        enbuyuk=o["enbuyuk"]) for o in masa])
+                        enbuyuk=o["enbuyuk"],
+                        bj_el=o.get("bj_el", []) if oda["oyun"] == "blackjack" else None,
+                        bj_puan=el_degeri(o.get("bj_el", [])) if oda["oyun"] == "blackjack" and o.get("bj_el") else 0,
+                        bj_durum=o.get("bj_durum", "") if oda["oyun"] == "blackjack" else "") for o in masa])
 
 
 def bul(veri):
@@ -316,7 +467,7 @@ def islem(ad, veri):
         if kisi not in (2, 3, 4):
             raise Hata("Oda 2, 3 ya da 4 kişilik olabilir.")
         oyun = veri.get("oyun", "rulet")
-        if oyun not in ("rulet", "zar"):
+        if oyun not in ("rulet", "zar", "blackjack"):
             raise Hata("Bilinmeyen oyun.")
         ayar = dict(para=secim(veri.get("para"), (0, 500, 1000, 5000), 1000),
                     sure=secim(veri.get("sure"), (15, 30, 60), BEKLEME),
@@ -332,7 +483,8 @@ def islem(ad, veri):
             kod = "".join(secrets.choice(HARFLER) for _ in range(6))
         oda = odalar[kod] = dict(kisi=kisi, oyun=oyun, ayar=ayar, oyuncular={}, surum=0, tur=0, oynanan=0,
                                  bitti=None, sonuc=None, gecmis=[], sure=None, kilit=0, sahip=None,
-                                 mesajlar=[], mesaj_no=0, yasak=set(), atilan=set())
+                                 mesajlar=[], mesaj_no=0, yasak=set(), atilan=set(),
+                                 bj=dict(deste=[], kasa=[], asama="bahis", sira=None))
         try:
             return dict(kod=kod, anahtar=yeni_oyuncu(oda, isim, hesap))
         except Hata:
@@ -393,16 +545,53 @@ def islem(ad, veri):
         if oda["sahip"] != anahtar or not oda["bitti"]:
             raise Hata("Yeni oyunu yalnızca kurucu, oyun bitince başlatabilir.")
         oda["bitti"], oda["oynanan"], oda["gecmis"] = None, 0, []
+        if oda["oyun"] == "blackjack":
+            oda["bj"] = dict(deste=[], kasa=[], asama="bahis", sira=None)
         for p in oturanlar(oda):
             if oda["ayar"]["para"]:
                 p["bakiye"] = p["alinan"] = oda["ayar"]["para"]
             p["tur"] = p["enbuyuk"] = 0
+            p["bj_el"], p["bj_durum"] = [], ""
         degisti(oda)
         return {}
     if o["izleyici"]:
         raise Hata("İzleyiciler bahis yapamaz.")
     if oda["bitti"]:
         raise Hata("Oyun bitti.")
+    if ad in ("kart", "kal", "katla"):
+        if oda["oyun"] != "blackjack" or oda["bj"]["asama"] != "oyun":
+            raise Hata("Şu an kart işlemi yapılamaz.")
+        if oda["bj"]["sira"] != o["koltuk"] or o.get("bj_durum") != "oyun":
+            raise Hata("Sıra sende değil.")
+        bj = oda["bj"]
+        if ad == "kal":
+            o["bj_durum"] = "kal"
+        elif ad == "kart":
+            if not bj["deste"]:
+                bj["deste"] = bj_deste()
+            o["bj_el"].append(bj["deste"].pop())
+            puan = el_degeri(o["bj_el"])
+            if puan > 21:
+                o["bj_durum"] = "bust"
+            elif puan == 21:
+                o["bj_durum"] = "kal"
+        elif ad == "katla":
+            if len(o["bj_el"]) != 2:
+                raise Hata("İkiye katlama yalnızca ilk 2 kartta yapılır.")
+            ek = o["bahis"].get("bj", 0)
+            if ek <= 0 or ek > o["bakiye"]:
+                raise Hata("İkiye katlamak için bakiyen yetersiz.")
+            o["bakiye"] -= ek
+            o["bahis"]["bj"] = ek * 2
+            if not bj["deste"]:
+                bj["deste"] = bj_deste()
+            o["bj_el"].append(bj["deste"].pop())
+            o["bj_durum"] = "bust" if el_degeri(o["bj_el"]) > 21 else "kal"
+        kaydet(oda, o)
+        bj_ilerle(oda)
+        return {}
+    if oda["oyun"] == "blackjack" and oda["bj"]["asama"] == "oyun" and ad in ("bahis", "geri", "temizle", "hazir"):
+        raise Hata("El devam ediyor, önce Kart çek / Kal seç.")
     if ad == "bahis":
         liste = veri.get("bahisler")
         if not isinstance(liste, dict) or not liste:
