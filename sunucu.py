@@ -398,7 +398,9 @@ def bj_bitir(oda):
     bj = oda["bj"]
     masa = sorted(oturanlar(oda), key=lambda p: p["koltuk"])
     deste = bj["deste"]
-    while el_degeri(bj["kasa"]) < 17:
+    # Herkes battıysa ya da blackjack yaptıysa kasanın kart çekmesine gerek yok.
+    gerek = any(o["bahis"].get("bj") and o.get("bj_el") and o.get("bj_durum") not in ("bust", "bj") for o in masa)
+    while gerek and el_degeri(bj["kasa"]) < 17:
         if not deste:
             deste = bj_deste()
             bj["deste"] = deste
