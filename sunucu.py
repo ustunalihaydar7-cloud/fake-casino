@@ -1,13 +1,18 @@
 """Rulet sunucusu (tek kişilik ve online). index.html ile aynı klasörde durmalı. Durdurmak için Ctrl+C."""
+import gzip
 import hashlib
 import http.server
 import json
 import os
 import pathlib
 import secrets
+import signal
 import socket
+import sys
 import threading
 import time
+import traceback
+import urllib.request
 from urllib.parse import parse_qs, urlparse
 
 PORT = int(os.environ.get("PORT", "8080"))
@@ -17,12 +22,16 @@ KIRMIZI = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
 BEKLEME = 30        # ilk "Hazır"dan sonra en fazla bu kadar beklenir
 DONUS = 11          # çark dönerken bahis kapalı
 KOPMA = 45          # bu kadar saniye ses vermeyen oyuncu odadan çıkar
+SIRA_SURESI = 30    # blackjack'te bu sürede hamle yapmayan "Kal" sayılır
 AZAMI_ODA = 200
 AZAMI_IZLEYICI = 10
 AZAMI_HESAP = 5000
 TEPKILER = ("👍", "😂", "😮", "😡", "🎉", "🍀")
 KLASOR = pathlib.Path(__file__).parent
 HESAP_DOSYASI = KLASOR / "hesaplar.json"
+
+
+LOGO = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='lg' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#fff0b8'/><stop offset='.5' stop-color='#e0b650'/><stop offset='1' stop-color='#8f6a1e'/></linearGradient><radialGradient id='lr' cx='.35' cy='.3' r='.85'><stop offset='0' stop-color='#d5343c'/><stop offset='1' stop-color='#6d0d14'/></radialGradient><radialGradient id='le' cx='.4' cy='.3' r='.8'><stop offset='0' stop-color='#1f8a5c'/><stop offset='1' stop-color='#072b1c'/></radialGradient></defs><circle cx='32' cy='32' r='31' fill='url(#lg)'/><circle cx='32' cy='32' r='29.5' fill='url(#lr)'/><path d='M26.28,2.55A30,30 0 0 1 37.72,2.55L36.29,9.91A22.5,22.5 0 0 0 27.71,9.91Z' fill='#fbf3df'/><path d='M54.64,12.32A30,30 0 0 1 60.37,22.23L53.27,24.67A22.5,22.5 0 0 0 48.98,17.24Z' fill='#fbf3df'/><path d='M60.37,41.77A30,30 0 0 1 54.64,51.68L48.98,46.76A22.5,22.5 0 0 0 53.27,39.33Z' fill='#fbf3df'/><path d='M37.72,61.45A30,30 0 0 1 26.28,61.45L27.71,54.09A22.5,22.5 0 0 0 36.29,54.09Z' fill='#fbf3df'/><path d='M9.36,51.68A30,30 0 0 1 3.63,41.77L10.73,39.33A22.5,22.5 0 0 0 15.02,46.76Z' fill='#fbf3df'/><path d='M3.63,22.23A30,30 0 0 1 9.36,12.32L15.02,17.24A22.5,22.5 0 0 0 10.73,24.67Z' fill='#fbf3df'/><circle cx='32' cy='32' r='22' fill='url(#lg)'/><circle cx='32' cy='32' r='19.8' fill='url(#le)'/><circle cx='32' cy='32' r='17.6' fill='none' stroke='#e0b650' stroke-width='.6' stroke-dasharray='1 2.4'/><path d='M32 18C35 24 44 28 44 35C44 39.5 40.8 42 37.6 42C35.6 42 34 41 33.1 39.6C33.4 42.6 34.4 44.6 36.6 46.4H27.4C29.6 44.6 30.6 42.6 30.9 39.6C30 41 28.4 42 26.4 42C23.2 42 20 39.5 20 35C20 28 29 24 32 18Z' fill='url(#lg)' stroke='#4a3508' stroke-width='.5'/></svg>")
 
 
 def bahis_alanlari():
@@ -69,6 +78,43 @@ def zar_alanlari():
     return a
 
 
+# Şans çarkı: 54 dilim. Sayfadaki CARK dizisiyle birebir aynı olmalı.
+CARK = ["w1","w2","w1","w5","w1","w2","w1","w10","w1","w2","w1","w5","w1","w2","w1","joker","w1","w2",
+        "w1","w5","w2","w1","w10","w1","w2","w1","w20","w1","w2","w5","w1","w2","w1","w10","w1","w2",
+        "w1","w5","w1","w2","w1","casino","w2","w1","w5","w2","w1","w10","w2","w1","w20","w2","w5","w2"]
+CARK_KAT = {"w1": 2, "w2": 3, "w5": 6, "w10": 11, "w20": 21, "joker": 41, "casino": 41}
+CARK_UST = {"w1": 1000, "w2": 1000, "w5": 500, "w10": 300, "w20": 200, "joker": 100, "casino": 100}
+
+
+def bakara_dagit():
+    """Standart punto banko kuralları (sonsuz deste)."""
+    kart = lambda: {"d": secrets.choice(BJ_DEGERLER), "s": secrets.choice(BJ_RENKLER)}
+    deger = lambda k: 1 if k["d"] == "A" else 0 if k["d"] in ("10", "J", "Q", "K") else int(k["d"])
+    puan = lambda el: sum(map(deger, el)) % 10
+    o, b = [kart(), kart()], [kart(), kart()]
+    if puan(o) < 8 and puan(b) < 8:
+        ucuncu = None
+        if puan(o) <= 5:
+            o.append(kart())
+            ucuncu = deger(o[2])
+        p = puan(b)
+        if ucuncu is None:
+            cek = p <= 5
+        else:
+            cek = (p <= 2 or (p == 3 and ucuncu != 8) or (p == 4 and 2 <= ucuncu <= 7)
+                   or (p == 5 and 4 <= ucuncu <= 7) or (p == 6 and ucuncu in (6, 7)))
+        if cek:
+            b.append(kart())
+    po, pb = puan(o), puan(b)
+    return dict(o=o, b=b, po=po, pb=pb, kazanan="oyuncu" if po > pb else "banko" if pb > po else "berabere")
+
+
+def bakara_odeme(n, k, v):
+    if n["kazanan"] == k:
+        return v * 9 if k == "berabere" else v * 2 if k == "oyuncu" else v * 195 // 100
+    return v if n["kazanan"] == "berabere" else 0
+
+
 BJ_DEGERLER = ("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K")
 BJ_RENKLER = ("♠", "♥", "♦", "♣")
 
@@ -104,6 +150,8 @@ OYUNLAR = {
     "rulet": {k: (lambda n, s=frozenset(nums): n in s, 36 // len(nums), ust) for k, (nums, ust) in ALANLAR.items()},
     "zar": zar_alanlari(),
     "blackjack": {"bj": (lambda _: True, 2, 1000)},
+    "bakara": {"oyuncu": (None, 2, 1000), "banko": (None, 2, 1000), "berabere": (None, 9, 100)},
+    "carkifelek": {k: (lambda n, k=k: CARK[n] == k, kat, CARK_UST[k]) for k, kat in CARK_KAT.items()},
 }
 odalar = {}
 kosul = threading.Condition()
@@ -122,14 +170,33 @@ def temiz_ad(ad):
     return ad
 
 
+# Render'ın ücretsiz planında disk her yeniden başlatmada silinir. Bu iki ortam değişkeni
+# tanımlıysa hesaplar Upstash Redis'te, değilse eskisi gibi hesaplar.json'da tutulur.
+DB_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().strip('"').rstrip("/")
+DB_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip().strip('"')
+DB_ANAHTAR = "casino:hesaplar"
+degisen = threading.Event()
+db_kilidi = threading.Lock()
+
+
+def db_komut(*komut):
+    istek = urllib.request.Request(DB_URL, data=json.dumps(komut).encode(),
+                                   headers={"Authorization": f"Bearer {DB_TOKEN}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(istek, timeout=10) as cevap:
+        return json.load(cevap).get("result")
+
+
 def hesaplari_oku():
     try:
+        if DB_URL and DB_TOKEN:
+            metin = db_komut("GET", DB_ANAHTAR)
+            return json.loads(metin) if metin else {}
         return json.loads(HESAP_DOSYASI.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
-    except ValueError:
-        # Bozuk dosyanın üstüne yazıp herkesin hesabını silmeyelim.
-        raise SystemExit("hesaplar.json bozuk. Yedekle ya da sil, sonra yeniden başlat.")
+    except (OSError, ValueError) as hata:
+        # Okuyamadıysak boş başlayıp üstüne yazarak herkesin hesabını silmeyelim.
+        raise SystemExit(f"Hesaplar okunamadı, sunucu başlatılmadı: {hata}")
 
 
 hesaplar = hesaplari_oku()
@@ -137,9 +204,33 @@ hatali = {}
 
 
 def hesaplari_yaz():
+    if DB_URL and DB_TOKEN:
+        degisen.set()  # ağ isteği oyunu bekletmesin, yazici() gönderir
+        return
     gecici = HESAP_DOSYASI.with_suffix(".tmp")
     gecici.write_text(json.dumps(hesaplar, ensure_ascii=False), encoding="utf-8")
     os.replace(gecici, HESAP_DOSYASI)
+
+
+def db_gonder():
+    with db_kilidi:
+        if not degisen.is_set():
+            return
+        with kosul:
+            degisen.clear()
+            metin = json.dumps(hesaplar, ensure_ascii=False)
+        try:
+            db_komut("SET", DB_ANAHTAR, metin)
+        except (OSError, ValueError) as hata:
+            degisen.set()  # sonraki turda yeniden denenir
+            print(f"Veritabanına yazılamadı: {hata}", flush=True)
+
+
+def yazici():
+    while True:
+        degisen.wait()
+        db_gonder()
+        time.sleep(3)  # art arda değişiklikler tek istekte toplanır
 
 
 def ozet(pin, tuz):
@@ -231,7 +322,7 @@ def cevir(oda):
         # Masa alt sınırının altında kalan bahis iade edilir.
         if 0 < sum(o["bahis"].values()) < 5:
             o["bakiye"] += sum(o["bahis"].values())
-            o["bahis"] = {}
+            o["bahis"], o["hamle"] = {}, []
     oda["sure"] = None
     for o in masa:
         o["hazir"] = False
@@ -240,11 +331,21 @@ def cevir(oda):
     if oda["oyun"] == "blackjack":
         return bj_baslat(oda, masa)
     oyun = OYUNLAR[oda["oyun"]]
-    n = secrets.randbelow(37) if oda["oyun"] == "rulet" else [secrets.randbelow(6) + 1 for _ in range(3)]
+    if oda["oyun"] == "rulet":
+        n = secrets.randbelow(37)
+    elif oda["oyun"] == "zar":
+        n = [secrets.randbelow(6) + 1 for _ in range(3)]
+    elif oda["oyun"] == "bakara":
+        n = bakara_dagit()
+    else:
+        n = secrets.randbelow(len(CARK))
     sonuc = []
     for o in masa:
         yatan = sum(o["bahis"].values())
-        odenen = sum(v * oyun[k][1] for k, v in o["bahis"].items() if oyun[k][0](n))
+        if oda["oyun"] == "bakara":
+            odenen = sum(bakara_odeme(n, k, v) for k, v in o["bahis"].items())
+        else:
+            odenen = sum(v * oyun[k][1] for k, v in o["bahis"].items() if oyun[k][0](n))
         sonuc.append(dict(koltuk=o["koltuk"], ad=o["ad"], bahis=o["bahis"], odenen=odenen, once=o["bakiye"]))
         o["bakiye"] += odenen
         if yatan:
@@ -262,9 +363,11 @@ def cevir(oda):
     oda["tur"] += 1
     oda["oynanan"] += 1
     oda["sonuc"] = dict(tur=oda["tur"], n=n, oyuncular=sonuc)
-    oda["gecmis"] = [n if oda["oyun"] == "rulet" else sum(n)] + oda["gecmis"][:11]
-    oda["kilit"] = time.time() + DONUS
-    if oda["ayar"]["turlar"] and oda["oynanan"] >= oda["ayar"]["turlar"]:
+    ozet_n = (n if oda["oyun"] == "rulet" else sum(n) if oda["oyun"] == "zar"
+              else n["kazanan"] if oda["oyun"] == "bakara" else CARK[n])
+    oda["gecmis"] = [ozet_n] + oda["gecmis"][:11]
+    oda["kilit"] = time.time() + (6 if oda["oyun"] == "bakara" else DONUS)
+    if masa and oda["ayar"]["turlar"] and oda["oynanan"] >= oda["ayar"]["turlar"]:
         en = max(o["bakiye"] - o["alinan"] for o in masa)
         oda["bitti"] = [o["ad"] for o in masa if o["bakiye"] - o["alinan"] == en]
     degisti(oda)
@@ -285,6 +388,8 @@ def bj_baslat(oda, masa):
         else:
             o["bj_el"] = []
             o["bj_durum"] = "yok"
+    if el_degeri(bj["kasa"]) == 21:
+        return bj_bitir(oda)
     bj_ilerle(oda)
 
 
@@ -352,7 +457,7 @@ def bj_bitir(oda):
     bj["asama"] = "bahis"
     bj["sira"] = None
     oda["kilit"] = time.time() + 4
-    if oda["ayar"]["turlar"] and oda["oynanan"] >= oda["ayar"]["turlar"]:
+    if masa and oda["ayar"]["turlar"] and oda["oynanan"] >= oda["ayar"]["turlar"]:
         en = max(o["bakiye"] - o["alinan"] for o in masa)
         oda["bitti"] = [o["ad"] for o in masa if o["bakiye"] - o["alinan"] == en]
     degisti(oda)
@@ -366,6 +471,7 @@ def bj_ilerle(oda):
     siradaki = next((o for o in masa if o.get("bj_durum") == "oyun"), None)
     if siradaki:
         bj["sira"] = siradaki["koltuk"]
+        bj["sira_son"] = time.time() + SIRA_SURESI
         degisti(oda)
     else:
         bj_bitir(oda)
@@ -383,6 +489,12 @@ def cikar(kod, anahtar):
     oda = odalar[kod]
     o = oda["oyuncular"].pop(anahtar, None)
     if o:
+        if oda["oyun"] == "blackjack" and oda["bj"]["asama"] == "oyun" and o.get("bj_el") and not o["izleyici"]:
+            kayip = sum(o["bahis"].values())
+            o["bahis"] = {}
+            if o["hesap"]:
+                hesaplar[o["hesap"]]["net"] -= kayip
+                hesaplar[o["hesap"]]["tur"] += 1
         o["bakiye"] += sum(o["bahis"].values())
         o["bahis"] = {}
         kaydet(oda, o)
@@ -401,14 +513,22 @@ def saat():
     while True:
         time.sleep(1)
         with kosul:
-            simdi = time.time()
-            for kod in list(odalar):
-                for anahtar, o in list(odalar[kod]["oyuncular"].items()):
-                    if simdi - o["gorulme"] > KOPMA:
-                        cikar(kod, anahtar)
-                oda = odalar.get(kod)
-                if oda and oda["sure"] and simdi >= oda["sure"]:
-                    cevir(oda)
+            try:
+                simdi = time.time()
+                for kod in list(odalar):
+                    for anahtar, o in list(odalar[kod]["oyuncular"].items()):
+                        if simdi - o["gorulme"] > KOPMA:
+                            cikar(kod, anahtar)
+                    oda = odalar.get(kod)
+                    if oda and oda["sure"] and simdi >= oda["sure"]:
+                        cevir(oda)
+                    if oda and oda["oyun"] == "blackjack" and oda["bj"]["asama"] == "oyun" and simdi >= oda["bj"]["sira_son"]:
+                        for o in oturanlar(oda):
+                            if o["koltuk"] == oda["bj"]["sira"] and o.get("bj_durum") == "oyun":
+                                o["bj_durum"] = "kal"
+                        bj_ilerle(oda)
+            except Exception:
+                traceback.print_exc()  # sayaç durursa tüm masalar kilitlenir
 
 
 def gorunum(oda, kod, anahtar):
@@ -426,6 +546,7 @@ def gorunum(oda, kod, anahtar):
             sira=bj["sira"],
             kasa=gosterilen_kasa,
             kasa_puan=el_degeri(gosterilen_kasa) if gosterilen_kasa else 0,
+            sira_kalan=max(0, round(bj.get("sira_son", 0) - time.time())) if bj["asama"] == "oyun" else None,
         )
     return dict(
         kod=kod, surum=oda["surum"], oyun=oda["oyun"], kisi=oda["kisi"], ayar=oda["ayar"], tur=oda["tur"],
@@ -467,7 +588,7 @@ def islem(ad, veri):
         if kisi not in (2, 3, 4):
             raise Hata("Oda 2, 3 ya da 4 kişilik olabilir.")
         oyun = veri.get("oyun", "rulet")
-        if oyun not in ("rulet", "zar", "blackjack"):
+        if oyun not in ("rulet", "zar", "blackjack", "bakara", "carkifelek"):
             raise Hata("Bilinmeyen oyun.")
         ayar = dict(para=secim(veri.get("para"), (0, 500, 1000, 5000), 1000),
                     sure=secim(veri.get("sure"), (15, 30, 60), BEKLEME),
@@ -641,6 +762,9 @@ def islem(ad, veri):
     return {}
 
 
+ONBELLEK = {}
+
+
 class Isleyici(http.server.BaseHTTPRequestHandler):
     timeout = 60
 
@@ -654,6 +778,34 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(govde)
 
+    def dosya(self, veri, tur, sikistir=True):
+        """Sabit içerik: bir kez hazırlanır, tarayıcıda saklanır, değişmediyse yeniden indirilmez."""
+        yol = urlparse(self.path).path
+        hazir = ONBELLEK.get(yol)
+        if not hazir or hazir[0] != veri:
+            etiket = hashlib.sha1(veri).hexdigest()[:16]
+            hazir = ONBELLEK[yol] = (veri, gzip.compress(veri, 6) if sikistir else None, f'W/"{etiket}"')
+        _, gz, etiket = hazir
+        if self.headers.get("If-None-Match") == etiket:
+            self.send_response(304)
+            self.send_header("ETag", etiket)
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            return
+        gzipli = gz is not None and "gzip" in self.headers.get("Accept-Encoding", "")
+        govde = gz if gzipli else veri
+        self.send_response(200)
+        self.send_header("Content-Type", tur)
+        self.send_header("Content-Length", str(len(govde)))
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("ETag", etiket)
+        self.send_header("Vary", "Accept-Encoding")
+        if gzipli:
+            self.send_header("Content-Encoding", "gzip")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(govde)
+
     def do_HEAD(self):
         self.do_GET()
 
@@ -661,7 +813,7 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         yol = urlparse(self.path)
         if yol.path in ("/", "/index.html"):
-            return self.yolla(200, SAYFA.read_bytes(), "text/html; charset=utf-8")
+            return self.dosya(SAYFA.read_bytes(), "text/html; charset=utf-8")
         if yol.path == "/api/ping":
             yerel = f"http://{yerel_ip()}:{PORT}"
             tunel = ""
@@ -678,30 +830,16 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
                 return self.yolla(200, [dict(ad=h["ad"], net=h["net"], tur=h["tur"]) for h in sira])
         # Ana ekrana uygulama gibi eklemek için gerekenler
         if yol.path == "/logo.svg":
-            svg = (
-                "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>"
-                "<rect x='2' y='2' width='60' height='60' rx='14' fill='#0d3b27' stroke='#d9b45a' stroke-width='3'/>"
-                "<g transform='rotate(-18 22 34)'><rect x='12' y='15' width='20' height='29' rx='3' fill='#fffaf0' stroke='#d9b45a' stroke-width='1.5'/>"
-                "<text x='22' y='27' font-family='Georgia,serif' font-size='10' font-weight='700' text-anchor='middle' fill='#161616'>A</text>"
-                "<text x='22' y='38' font-family='Georgia,serif' font-size='11' text-anchor='middle' fill='#161616'>♠</text></g>"
-                "<g transform='rotate(18 42 34)'><rect x='32' y='15' width='20' height='29' rx='3' fill='#fffaf0' stroke='#d9b45a' stroke-width='1.5'/>"
-                "<text x='42' y='27' font-family='Georgia,serif' font-size='10' font-weight='700' text-anchor='middle' fill='#b31f27'>Q</text>"
-                "<text x='42' y='38' font-family='Georgia,serif' font-size='11' text-anchor='middle' fill='#b31f27'>♦</text></g>"
-                "<g><rect x='22' y='12' width='20' height='31' rx='3' fill='#fffdf7' stroke='#d9b45a' stroke-width='1.5'/>"
-                "<text x='32' y='25' font-family='Georgia,serif' font-size='11' font-weight='700' text-anchor='middle' fill='#b31f27'>K</text>"
-                "<text x='32' y='37' font-family='Georgia,serif' font-size='12' text-anchor='middle' fill='#b31f27'>♥</text></g></svg>"
-            ).encode("utf-8")
-            return self.yolla(200, svg, "image/svg+xml")
-        if yol.path == "/zar.mp3" and (KLASOR / "zar.mp3").is_file():
-            return self.yolla(200, (KLASOR / "zar.mp3").read_bytes(), "audio/mpeg")
+            svg = LOGO.encode("utf-8")
+            return self.dosya(svg, "image/svg+xml")
         if yol.path == "/manifest.webmanifest":
-            return self.yolla(200, dict(name="Casino", short_name="Casino", start_url="/", display="standalone",
+            return self.yolla(200, dict(name="Casino", short_name="Casino", id="/", start_url="/", display="standalone",
                                         background_color="#0d0908", theme_color="#14573c",
                                         icons=[dict(src="/logo.svg", sizes="any", type="image/svg+xml", purpose="any"),
                                                *[dict(src=f"/ikon{b}.png", sizes=f"{b}x{b}", type="image/png")
                                                  for b in (192, 512)]]), "application/manifest+json")
         if yol.path in ("/ikon192.png", "/ikon512.png"):
-            return self.yolla(200, (KLASOR / yol.path[1:]).read_bytes(), "image/png")
+            return self.dosya((KLASOR / yol.path[1:]).read_bytes(), "image/png", sikistir=False)
         if yol.path == "/sw.js":
             return self.yolla(200, b"self.addEventListener('fetch', () => {});", "text/javascript")
         if yol.path != "/api/durum":
@@ -738,6 +876,9 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
             self.yolla(h.kod, {"hata": str(h)})
         except ValueError:
             self.yolla(400, {"hata": "Geçersiz istek."})
+        except Exception:
+            traceback.print_exc()
+            self.yolla(500, {"hata": "Sunucuda beklenmeyen bir hata oldu."})
 
     def log_message(self, *args):
         pass
@@ -771,7 +912,16 @@ if __name__ == "__main__":
     threading.Thread(target=saat, daemon=True).start()
     print(f"Bu bilgisayarda:    http://localhost:{PORT}", flush=True)
     print(f"Aynı Wi-Fi'daki cihazlarda: http://{yerel_ip()}:{PORT}", flush=True)
+    kalici = bool(DB_URL and DB_TOKEN)
+    print("Hesaplar: " + ("veritabanında (kalıcı)" if kalici else "hesaplar.json dosyasında"), flush=True)
+    if kalici:
+        threading.Thread(target=yazici, daemon=True).start()
+    # Render kapatırken SIGTERM yollar: bekleyen kayıtları göndermeden çıkma.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         sunucu.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        if kalici:
+            db_gonder()
