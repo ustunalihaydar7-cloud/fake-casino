@@ -840,6 +840,8 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
                                                  for b in (192, 512)]]), "application/manifest+json")
         if yol.path in ("/ikon192.png", "/ikon512.png"):
             return self.dosya((KLASOR / yol.path[1:]).read_bytes(), "image/png", sikistir=False)
+        if yol.path == "/muzik.mp3" and (KLASOR / "muzik.mp3").is_file():
+            return self.dosya((KLASOR / "muzik.mp3").read_bytes(), "audio/mpeg", sikistir=False)
         if yol.path == "/sw.js":
             return self.yolla(200, b"self.addEventListener('fetch', () => {});", "text/javascript")
         if yol.path != "/api/durum":

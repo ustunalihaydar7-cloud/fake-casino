@@ -432,6 +432,7 @@ function render() {
 }
 let ambient = null, fxVolume = 0.8, audio = null, muted = false, lastPocket = 0, lastTick = 0;
 let musicTimer = null, musicMode = "", musicStep = 0, musicNext = 0;
+let realMusic = null, realMusicOk = false, realMusicMissing = false;
 function currentMusicMode() {
   const cl = document.body.classList;
   if (cl.contains("in-lobby")) return "lobby";
@@ -441,9 +442,10 @@ function currentMusicMode() {
   return "rulet";
 }
 function setMusicVol() {
-  if (!ambient || !audio) return;
   const v = Math.max(0, Math.min(100, +$("vAmb").value || 0)) / 100;
-  const target = muted ? 0 : v * v * 0.34;
+  if (realMusic) realMusic.volume = muted ? 0 : Math.min(1, v * 0.72);
+  if (!ambient || !audio) return;
+  const target = (muted || realMusicOk) ? 0 : v * v * 0.34;
   try { ambient.gain.setTargetAtTime(target, audio.currentTime, 0.08); } catch (e) { ambient.gain.value = target; }
 }
 // Her oyuna özel prosedürel casino müziği (rüzgar sesi yerine)
@@ -585,7 +587,11 @@ function startAudio() {
   if (audio) {
     if (audio.state !== "running") audio.resume().catch(() => {});
     setMusicVol();
-    if (!musicTimer) musicTimer = setInterval(musicTick, 80);
+    if (realMusicOk) {
+      realMusic?.play().catch(() => {});
+    } else if (!musicTimer) {
+      musicTimer = setInterval(musicTick, 80);
+    }
     return;
   }
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -601,8 +607,40 @@ function startAudio() {
   musicStep = 0;
   musicNext = audio.currentTime + 0.08;
   setMusicVol();
-  musicTick();
-  musicTimer = setInterval(musicTick, 80);
+  // Gerçek casino müziği (/muzik.mp3) varsa onu döngüde çal; yoksa yedek prosedürel müziğe geç.
+  const startFallback = () => {
+    realMusicOk = false;
+    realMusicMissing = true;
+    if (!musicTimer) { musicTick(); musicTimer = setInterval(musicTick, 80); }
+  };
+  if (!realMusicMissing) {
+    try {
+      realMusic = realMusic || new Audio("/muzik.mp3");
+      realMusic.loop = true;
+      realMusic.preload = "auto";
+      realMusic.addEventListener("canplay", () => {
+        realMusicOk = true;
+        if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+        setMusicVol();
+        if (!muted) realMusic.play().catch(() => {});
+      }, { once: true });
+      realMusic.addEventListener("error", startFallback, { once: true });
+      setMusicVol();
+      const p = realMusic.play();
+      if (p && p.then) {
+        p.then(() => {
+          realMusicOk = true;
+          if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+        }).catch(() => {
+          if (!realMusicOk) startFallback();
+        });
+      }
+    } catch (e) {
+      startFallback();
+    }
+  } else {
+    startFallback();
+  }
 }
 function tone(freq, dur = 0.05, vol = 0.12, delay = 0, type = "triangle") {
   if (!audio || muted || !fxVolume) return;
@@ -1252,7 +1290,7 @@ soundIds.forEach(id => $(id).addEventListener("change", () => {
 addEventListener("keydown", e => { if (e.key === "Escape" && !spinning && $("table3d").classList.contains("open")) hideWheel(); });
 $("sound").onclick = () => {
   muted = !muted;
-  if (muted) { audio?.suspend(); hush(); } else startAudio();
+  if (muted) { audio?.suspend(); realMusic?.pause(); hush(); } else startAudio();
   $("sound").textContent = muted ? "Ses: kapalı" : "Ses: açık";
   saveSound();
 };
