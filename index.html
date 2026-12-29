@@ -435,7 +435,7 @@ let musicTimer = null, musicMode = "", musicStep = 0, musicNext = 0;
 // Sunucuda index.html'in yanındaki muzik.mp3 döngüde çalar.
 const music = new Audio("muzik.mp3");
 music.loop = true; music.preload = "auto";
-const musicLevel = () => { const v = Math.max(0, Math.min(100, +$("vAmb").value || 0)) / 100; return muted ? 0 : v * v * 1.2; };
+const musicLevel = () => { const v = Math.max(0, Math.min(100, +$("vAmb").value || 0)) / 100; return muted ? 0 : v * v * 0.45; };
 function setMusicVol() {
   if (ambient && audio) ambient.gain.setTargetAtTime(Math.min(1, musicLevel()), audio.currentTime, .08);
   else music.volume = Math.min(1, musicLevel());
