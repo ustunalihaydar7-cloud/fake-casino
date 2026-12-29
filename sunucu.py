@@ -5,6 +5,7 @@ import http.server
 import json
 import os
 import pathlib
+import re
 import secrets
 import signal
 import socket
@@ -806,6 +807,30 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(govde)
 
+    def parcali(self, veri, tur):
+        """Safari ses dosyasını parça parça (Range) ister; bu olmadan iPhone'da müzik çalmaz."""
+        istek = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
+        if not istek or not any(istek.groups()):
+            return self.dosya(veri, tur, sikistir=False)
+        ilk, son = istek.groups()
+        boy = len(veri)
+        bas = int(ilk) if ilk else max(0, boy - int(son))
+        bit = min(int(son), boy - 1) if ilk and son else boy - 1
+        if bas > bit:
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{boy}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_response(206)
+        self.send_header("Content-Type", tur)
+        self.send_header("Content-Range", f"bytes {bas}-{bit}/{boy}")
+        self.send_header("Content-Length", str(bit - bas + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(veri[bas:bit + 1])
+
     def do_HEAD(self):
         self.do_GET()
 
@@ -841,7 +866,7 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
         if yol.path in ("/ikon192.png", "/ikon512.png"):
             return self.dosya((KLASOR / yol.path[1:]).read_bytes(), "image/png", sikistir=False)
         if yol.path == "/muzik.mp3" and (KLASOR / "muzik.mp3").is_file():
-            return self.dosya((KLASOR / "muzik.mp3").read_bytes(), "audio/mpeg", sikistir=False)
+            return self.parcali((KLASOR / "muzik.mp3").read_bytes(), "audio/mpeg")
         if yol.path == "/sw.js":
             return self.yolla(200, b"self.addEventListener('fetch', () => {});", "text/javascript")
         if yol.path != "/api/durum":

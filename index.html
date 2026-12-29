@@ -432,216 +432,30 @@ function render() {
 }
 let ambient = null, fxVolume = 0.8, audio = null, muted = false, lastPocket = 0, lastTick = 0;
 let musicTimer = null, musicMode = "", musicStep = 0, musicNext = 0;
-let realMusic = null, realMusicOk = false, realMusicMissing = false;
-function currentMusicMode() {
-  const cl = document.body.classList;
-  if (cl.contains("in-lobby")) return "lobby";
-  if (cl.contains("bj")) return "bj";
-  if (cl.contains("zar")) return "zar";
-  if (cl.contains("arc")) return "bj";
-  return "rulet";
-}
+// Sunucuda index.html'in yanındaki muzik.mp3 döngüde çalar.
+const music = new Audio("muzik.mp3");
+music.loop = true; music.preload = "auto";
+const musicLevel = () => { const v = Math.max(0, Math.min(100, +$("vAmb").value || 0)) / 100; return muted ? 0 : v * v * 1.2; };
 function setMusicVol() {
-  const v = Math.max(0, Math.min(100, +$("vAmb").value || 0)) / 100;
-  if (realMusic) realMusic.volume = muted ? 0 : Math.min(1, v * 0.72);
-  if (!ambient || !audio) return;
-  const target = (muted || realMusicOk) ? 0 : v * v * 0.34;
-  try { ambient.gain.setTargetAtTime(target, audio.currentTime, 0.08); } catch (e) { ambient.gain.value = target; }
-}
-// Her oyuna özel prosedürel casino müziği (rüzgar sesi yerine)
-const MUSIC_TRACKS = {
-  // Ana menü: yumuşak kadife salon cazı
-  lobby: {
-    bpm: 78, steps: 8,
-    chords: [
-      [174.61, 220.00, 261.63, 329.63], // Fmaj7
-      [164.81, 196.00, 246.94, 293.66], // Em7
-      [146.83, 174.61, 220.00, 261.63], // Dm7
-      [130.81, 164.81, 196.00, 246.94]  // Cmaj7
-    ],
-    bass: [87.31, 82.41, 73.42, 65.41],
-    lead: [523.25, 0, 440.00, 392.00, 0, 349.23, 392.00, 0],
-    wave: "sine", bell: false, swing: 0.06, brush: false
-  },
-  // Rulet: Monte Carlo akşam valsi / şık Avrupa cazı
-  rulet: {
-    bpm: 96, steps: 6,
-    chords: [
-      [146.83, 220.00, 261.63, 329.63], // Dm9
-      [196.00, 246.94, 293.66, 349.23], // G7
-      [130.81, 196.00, 246.94, 293.66], // Cmaj9
-      [110.00, 164.81, 220.00, 261.63]  // Am7
-    ],
-    bass: [73.42, 98.00, 65.41, 55.00],
-    lead: [440.00, 523.25, 587.33, 0, 659.25, 587.33],
-    wave: "triangle", bell: true, swing: 0.03, brush: true
-  },
-  // Blackjack: gece kulübü / cool Vegas swing
-  bj: {
-    bpm: 108, steps: 8,
-    chords: [
-      [130.81, 155.56, 196.00, 233.08], // Cm7
-      [174.61, 207.65, 261.63, 311.13], // Fm7
-      [233.08, 293.66, 349.23, 415.30], // Bb7
-      [155.56, 196.00, 233.08, 293.66]  // Ebmaj7
-    ],
-    bass: [65.41, 87.31, 116.54, 77.78],
-    lead: [392.00, 0, 466.16, 0, 523.25, 466.16, 392.00, 0],
-    wave: "triangle", bell: false, swing: 0.14, brush: true
-  },
-  // Zar: canlı, ritmik altın salon müziği
-  zar: {
-    bpm: 118, steps: 8,
-    chords: [
-      [196.00, 246.94, 293.66, 369.99], // Gmaj7
-      [164.81, 196.00, 246.94, 293.66], // Em7
-      [130.81, 164.81, 196.00, 246.94], // Cmaj7
-      [146.83, 185.00, 220.00, 261.63]  // D7
-    ],
-    bass: [98.00, 82.41, 65.41, 73.42],
-    lead: [587.33, 659.25, 0, 587.33, 493.88, 0, 523.25, 587.33],
-    wave: "triangle", bell: true, swing: 0.04, brush: true
-  }
-};
-function playPad(freqs, t, dur, wave, vol) {
-  if (!audio || !ambient) return;
-  for (let i = 0; i < freqs.length; i++) {
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.type = i === 0 ? "sine" : wave;
-    o.frequency.setValueAtTime(freqs[i], t);
-    o.detune.value = (i - 1.5) * 4;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.14, dur * 0.2));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(ambient);
-    o.start(t); o.stop(t + dur + 0.04);
-  }
-}
-function playBass(freq, t, dur) {
-  if (!audio || !ambient) return;
-  const o = audio.createOscillator(), g = audio.createGain();
-  o.type = "triangle";
-  o.frequency.setValueAtTime(freq, t);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.linearRampToValueAtTime(0.28, t + 0.025);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(ambient);
-  o.start(t); o.stop(t + dur + 0.03);
-}
-function playLead(freq, t, dur, bell) {
-  if (!audio || !ambient || !freq) return;
-  const o = audio.createOscillator(), g = audio.createGain();
-  o.type = bell ? "sine" : "triangle";
-  o.frequency.setValueAtTime(freq, t);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.linearRampToValueAtTime(bell ? 0.1 : 0.085, t + 0.015);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(ambient);
-  o.start(t); o.stop(t + dur + 0.03);
-}
-function playBrush(t, strong) {
-  if (!audio || !ambient) return;
-  const len = Math.floor(audio.sampleRate * (strong ? 0.042 : 0.028));
-  const buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-  const src = audio.createBufferSource(), hp = audio.createBiquadFilter(), g = audio.createGain();
-  src.buffer = buf;
-  hp.type = "highpass"; hp.frequency.value = strong ? 3800 : 5200;
-  g.gain.setValueAtTime(strong ? 0.08 : 0.042, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + (strong ? 0.042 : 0.028));
-  src.connect(hp).connect(g).connect(ambient);
-  src.start(t);
-}
-function musicTick() {
-  if (!audio || !ambient || muted || audio.state !== "running") return;
-  const mode = currentMusicMode();
-  const tr = MUSIC_TRACKS[mode] || MUSIC_TRACKS.rulet;
-  if (mode !== musicMode) {
-    musicMode = mode;
-    musicStep = 0;
-    musicNext = audio.currentTime + 0.06;
-  }
-  const beat = 60 / tr.bpm;
-  const stepDur = beat * 0.5;
-  while (musicNext < audio.currentTime + 0.25) {
-    const bar = Math.floor(musicStep / tr.steps) % tr.chords.length;
-    const step = musicStep % tr.steps;
-    const swingOff = (step % 2 === 1 ? stepDur * tr.swing : 0);
-    const t = musicNext + swingOff;
-    if (step === 0) playPad(tr.chords[bar], t, stepDur * tr.steps * 0.96, tr.wave, 0.08);
-    if (step === 0 || (mode === "bj" && step === 4) || (mode === "zar" && (step === 3 || step === 6))) {
-      const bf = step === 0 ? tr.bass[bar] : tr.bass[bar] * (step === 3 ? 1.25 : 1.5);
-      playBass(bf, t, stepDur * (mode === "lobby" ? 3.2 : 1.9));
-    }
-    if (mode === "rulet" && step === 3) playBass(tr.bass[bar] * 1.5, t, stepDur * 1.6);
-    if (tr.lead[step] && ((bar + step) % 2 === 0 || mode === "rulet")) {
-      playLead(tr.lead[step], t, stepDur * (tr.bell ? 2.2 : 1.5), tr.bell);
-    }
-    if (tr.brush && (step % 2 === 0 || mode === "bj")) playBrush(t, step === 0 || step === 4);
-    musicNext += stepDur;
-    musicStep++;
-  }
+  if (ambient && audio) ambient.gain.setTargetAtTime(Math.min(1, musicLevel()), audio.currentTime, .08);
+  else music.volume = Math.min(1, musicLevel());
 }
 function startAudio() {
   if (muted) return;
-  if (audio) {
-    if (audio.state !== "running") audio.resume().catch(() => {});
-    setMusicVol();
-    if (realMusicOk) {
-      realMusic?.play().catch(() => {});
-    } else if (!musicTimer) {
-      musicTimer = setInterval(musicTick, 80);
-    }
-    return;
-  }
   const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return;
-  try { audio = new Ctx(); } catch (e) { return; }
-  audio.resume();
-  const warm = audio.createBiquadFilter(), gain = audio.createGain();
-  warm.type = "lowpass"; warm.frequency.value = 2600;
-  gain.gain.value = 0;
-  ambient = gain;
-  gain.connect(warm).connect(audio.destination);
-  musicMode = currentMusicMode();
-  musicStep = 0;
-  musicNext = audio.currentTime + 0.08;
-  setMusicVol();
-  // Gerçek casino müziği (/muzik.mp3) varsa onu döngüde çal; yoksa yedek prosedürel müziğe geç.
-  const startFallback = () => {
-    realMusicOk = false;
-    realMusicMissing = true;
-    if (!musicTimer) { musicTick(); musicTimer = setInterval(musicTick, 80); }
-  };
-  if (!realMusicMissing) {
-    try {
-      realMusic = realMusic || new Audio("/muzik.mp3");
-      realMusic.loop = true;
-      realMusic.preload = "auto";
-      realMusic.addEventListener("canplay", () => {
-        realMusicOk = true;
-        if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
-        setMusicVol();
-        if (!muted) realMusic.play().catch(() => {});
-      }, { once: true });
-      realMusic.addEventListener("error", startFallback, { once: true });
-      setMusicVol();
-      const p = realMusic.play();
-      if (p && p.then) {
-        p.then(() => {
-          realMusicOk = true;
-          if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
-        }).catch(() => {
-          if (!realMusicOk) startFallback();
-        });
-      }
-    } catch (e) {
-      startFallback();
+  if (!audio && Ctx) {
+    try { audio = new Ctx(); } catch (e) {}
+    // iPhone ses seviyesini yalnızca Web Audio üzerinden ayarlatır; dosyadan açılınca tarayıcı buna izin vermez.
+    if (audio && location.protocol !== "file:") {
+      ambient = audio.createGain(); ambient.gain.value = 0;
+      audio.createMediaElementSource(music).connect(ambient).connect(audio.destination);
     }
-  } else {
-    startFallback();
   }
+  if (audio && audio.state !== "running") audio.resume().catch(() => {});
+  setMusicVol();
+  if (music.paused) music.play().catch(() => {});
 }
+addEventListener("click", startAudio);
 function tone(freq, dur = 0.05, vol = 0.12, delay = 0, type = "triangle") {
   if (!audio || muted || !fxVolume) return;
   const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + delay;
@@ -1290,7 +1104,7 @@ soundIds.forEach(id => $(id).addEventListener("change", () => {
 addEventListener("keydown", e => { if (e.key === "Escape" && !spinning && $("table3d").classList.contains("open")) hideWheel(); });
 $("sound").onclick = () => {
   muted = !muted;
-  if (muted) { audio?.suspend(); realMusic?.pause(); hush(); } else startAudio();
+  if (muted) { music.pause(); audio?.suspend(); hush(); } else startAudio();
   $("sound").textContent = muted ? "Ses: kapalı" : "Ses: açık";
   saveSound();
 };
